@@ -1,4 +1,4 @@
-// Inbox for finished workouts. The phone POSTs a session; the Mac (scripts/gym_pull.py) lists and then deletes it.
+// Inbox for finished workouts (and {kind: "health", steps} from the phone's Health Shortcut; GYM_TZ dates it). The phone POSTs a session; the Mac (scripts/gym_pull.py) lists and then deletes it.
 // Every call needs "Authorization: Bearer $GYM_TOKEN" (Netlify env var). Sessions are validated again by gym_ingest.py.
 import { getStore } from "@netlify/blobs";
 import { timingSafeEqual } from "node:crypto";
@@ -23,6 +23,12 @@ export default async (req) => {
     if (text.length > 100_000) return json({ error: "too large" }, 413);
     let s;
     try { s = JSON.parse(text); } catch { return json({ error: "not JSON" }, 400); }
+    if (s && s.kind === "health") {   // the Health Shortcut sends {kind, steps} (today) or {kind, steps, date} (backfill)
+      if (s.date != null && !/^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/.test(String(s.date))) return json({ error: "date must be YYYY-MM-DD or ISO 8601" }, 400);
+      if (s.date) s.date = String(s.date).slice(0, 10);   // ISO 8601 from Format Date: the local start of the day, so its date part is the day
+      s.date = s.date || new Date().toLocaleDateString("en-CA", { timeZone: Netlify.env.get("GYM_TZ") || "UTC" });
+      s.id = "health-" + s.date;   // one blob per day: a later sample of the same day replaces it
+    }
     if (!s || typeof s.id !== "string" || !ID.test(s.id)) return json({ error: "bad id" }, 400);
     await store.setJSON(s.id, s);
     return json({ ok: true, id: s.id });

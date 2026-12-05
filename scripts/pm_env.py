@@ -50,6 +50,8 @@ DEFAULTS = {
     "PM_LABEL_PREFIX": "com.personal-manager",  # LaunchAgent label prefix
     "PM_REQUIRED_JOBS": "calendar-export",      # jobs whose absence is an error on the System page
     "BB_TRACKER_DATA": "~/Library/Application Support/BBTracker/data.json",  # optional BB Tracker app
+    "BB_TRACKER_SRC": "",                       # BB Tracker source folder (bbcore), for moving an exam (bb_move_exam.py)
+    "PM_BB_CALENDAR": "BB Tracker",             # the calendar BB Tracker publishes its deadlines into
     "PM_DEV_ROOT": "~/Developer",               # registry `path:` fields are relative to this
     "PM_CHAT_RULES": "config/chat_rules.md",    # your own extra rules for the dashboard chat (optional)
     "PM_SENSITIVE_EXTRA": "",                   # extra regex the chat must never save to the vault
@@ -59,8 +61,15 @@ DEFAULTS = {
     "PM_PHONE_LIST": "",                        # Reminders list for alerts to your phone (scripts/notify.py); empty = Mac only
     "PM_QUIET_HOURS": "23:00-07:30",            # phone alerts raised in this window ring at its end
     "PM_PHONE_ALERT_HOURS": "48",               # phone alerts older than this are ticked off
+    "PM_CITA_WATCH": "",                        # Cita Previa to watch (private cita_watch.py): "categoria,tramite,oficina,label" (cita_watch.py)
     "PM_OFF_CAMPUS": r"^\s*(online day|off campus|no campus)\b",   # an event with such a title: no in-person class that day
+    "PM_WEEKLY_REVIEW": "Sun 18:00",            # when scripts/weekly_review.py drafts the weekly review (day HH:MM)
     "PM_GYM_AUTOSYNC": "1",                     # 1 = the gym job keeps its own calendar events on the plan (add_gym.py --auto)
+    "PM_BODYWEIGHT": "",                        # your bodyweight in kg: the gym app compares your lifts with others at this weight
+    "PM_HEIGHT_CM": "",                         # height in cm, for the calories-burned estimate (scripts/energy.py)
+    "PM_AGE": "",                               # age in years, same
+    "PM_SEX": "",                               # male or female: strength standards and the burn estimate
+    "PM_FOOD_NOTE": "05 Areas/Food/Food log.md",  # vault note with the food log (one "### YYYY-MM-DD" table per day)
     "PM_DEMO": "",                              # 1 = demo data, no calendar writes, no model calls
 }
 

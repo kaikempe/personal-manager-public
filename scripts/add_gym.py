@@ -327,11 +327,8 @@ def auto():
     lines = [f'{h["start"]:%a %-d %b %H:%M} → {ev["start"]:%a %-d %b %H:%M} {ev["title"].split(" ", 2)[-1]}' for h, ev in moves]
     lines += [f'new {ev["start"]:%a %-d %b %H:%M} {ev["title"].split(" ", 2)[-1]}' for ev in creates]
     lines += [f'not needed any more, delete it: {h["start"]:%a %-d %b %H:%M} {h["title"]}' for h in unused]
-    if lines:
-        import notify
-        text = "Gym plan changed: " + "; ".join(lines)
-        print(text)
-        notify.send(text, phone=True, key="gym-sync:" + key)
+    if lines:   # log only: the user asked for no notification about gym plan changes (2026-11-17)
+        print("Gym plan changed: " + "; ".join(lines))
 
 
 def main():

@@ -16,6 +16,7 @@ The same two calls carry the review to the phone and the answer back (since 2026
 import hashlib
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -64,7 +65,8 @@ def decide(d, review=None, tell=None):
 
 
 def notes():
-    """What the phone shows next to the plan: the last reviews and the weight proposals still waiting."""
+    """What the phone shows next to the plan (private, behind the token): the last reviews, the weight proposals still
+    waiting, the bodyweight for the strength map, renames of past exercises, and the food log from the vault."""
     def read(name, default):
         try:
             return json.loads((ROOT / "data" / name).read_text())
@@ -77,8 +79,54 @@ def notes():
     if s.get("text"):
         out["session"] = {"date": s.get("date"), "day": s.get("day"), "text": str(s["text"])[:1500]}
     if w.get("text"):
-        out["week"] = {"week_of": w.get("week_of"), "text": str(w["text"])[:1500]}
+        out["week"] = {"week_of": w.get("week_of"), "text": str(w["text"])[:1500], **({"summary": w["summary"]} if w.get("summary") else {})}
+    import pm_env
+    bw = pm_env.setting("PM_BODYWEIGHT")
+    if bw:
+        out["bodyweight"] = float(bw)
+    fx = read("gym_renames.json", {})   # past sessions corrected on the Mac (renamed exercises, left-out sets): the phone fixes its copies
+    out["renames"], out["fixes"] = fx.get("renames", []), fx.get("fixes", [])
+    steps = read("health.json", {})
+    if steps:   # last 5 weeks of steps from Apple Health, and the estimated calories burned (scripts/energy.py)
+        out["steps"] = {d: v["steps"] for d, v in sorted(steps.items())[-35:]}
+        try:
+            import energy
+            b = energy.load()
+            if b:
+                out["burn"] = {d: b[d]["total"] for d in out["steps"] if d in b}
+        except Exception as e:  # noqa: BLE001
+            print("energy:", e)   # past exercises renamed on the Mac; the phone fixes its copies
+    try:  # the food log Gemini keeps in the vault, last 5 weeks: shown read-only in the app
+        import food_log
+        f = food_log.load()
+        if f:
+            keep = sorted(f["days"], reverse=True)[:35]
+            out["food"] = {"targets": f["targets"], "days": {d: f["days"][d] for d in keep}}
+    except Exception as e:  # noqa: BLE001
+        print("food log:", e)
     return out
+
+
+HEALTH = ROOT / "data/health.json"
+
+
+def store_health(s):
+    """Keep one row per day ({date: {steps, at}}); a later sample of the same day replaces the earlier one."""
+    d, steps = str(s.get("date", ""))[:10], s.get("steps")
+    try:
+        datetime.strptime(d, "%Y-%m-%d")
+        txt = str(steps).strip()
+        if re.fullmatch(r"\d{1,3}([.,\s]\d{3})+", txt):   # "8,412" / "8.412": a thousands separator (locale), not decimals
+            txt = re.sub(r"[.,\s]", "", txt)
+        steps = int(round(float(txt.replace(",", "."))))
+    except (TypeError, ValueError):
+        return "ignored (bad date or steps)"
+    if not 0 <= steps <= 200_000:
+        return "ignored (steps out of range)"
+    data = json.loads(HEALTH.read_text()) if HEALTH.exists() else {}
+    data[d] = {"steps": steps, "at": datetime.now().isoformat(timespec="seconds")}
+    HEALTH.write_text(json.dumps(dict(sorted(data.items())), indent=1) + "\n")
+    return f"{steps} steps"
 
 
 def pull():
@@ -88,6 +136,10 @@ def pull():
     SESSIONS.mkdir(parents=True, exist_ok=True)
     n = 0
     for s in call("GET", URL, token)["sessions"]:
+        if s.get("kind") == "health":   # the phone's "Health to Mac" Shortcut: today's steps from Apple Health
+            print(f'health {s.get("date")}: {store_health(s)}')
+            call("DELETE", f"{URL}?id={s['id']}", token)
+            continue
         if s.get("kind") == "decision":
             print(f'gym proposal {s.get("proposal")}: {decide(s)}')
             call("DELETE", f"{URL}?id={s['id']}", token)
@@ -108,9 +160,13 @@ def push():
     plan, hist = gym / "plan.json", gym / "history.json"
     if not plan.exists():
         return False
-    body = json.dumps({"plan": json.loads(plan.read_text()), "history": json.loads(hist.read_text()) if hist.exists() else {},
-                       "notes": notes()}, ensure_ascii=False, sort_keys=True).encode()
-    digest = hashlib.sha256(body).hexdigest()
+    doc = {"plan": json.loads(plan.read_text()), "history": json.loads(hist.read_text()) if hist.exists() else {},
+           "notes": notes()}
+    body = json.dumps(doc, ensure_ascii=False, sort_keys=True).encode()
+    # The calendar export stamp changes every 15 min and nothing in the app reads it: leave it out of the change check,
+    # or every run re-uploads an unchanged plan.
+    same = dict(doc, plan={k: v for k, v in doc["plan"].items() if k != "calendar_export"})
+    digest = hashlib.sha256(json.dumps(same, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
     stamp = ROOT / "data/.gym_push_hash"
     if stamp.exists() and stamp.read_text().strip() == digest:
         return False
@@ -139,5 +195,6 @@ def main_push():
 
 
 if __name__ == "__main__":
-    main()
+    if "--push" not in sys.argv:   # --push: only publish (the food job runs it when the vault's food log changes)
+        main()
     main_push()

@@ -116,6 +116,9 @@ h1{font-size:34px;line-height:1.1;font-weight:700;letter-spacing:-.022em;margin:
 .sg-actions{display:flex;gap:8px;margin-top:10px}
 
 .empty{padding:14px 16px;color:var(--label2)}
+.wr-q{display:flex;gap:10px;padding:10px 16px;align-items:center;flex-wrap:wrap}.wr-q .txt{flex:1 1 260px}.wr-q .field{flex:1 1 260px;width:auto}
+.wr-md{display:block;width:calc(100% - 32px);margin:10px 16px;min-height:280px;border:0;border-radius:8px;background:var(--fill);color:var(--label);padding:10px 12px;font:12.5px/1.55 ui-monospace,"SF Mono",Menlo,monospace;resize:vertical;outline:0}
+.wr-bar{display:flex;gap:8px;flex-wrap:wrap;padding:4px 16px 14px}.wr-list{margin:6px 16px 10px;padding-left:18px;color:var(--label2);font-size:13px}
 .foot{font-size:12px;color:var(--label2);margin:8px 16px 0}
 
 .banner{display:flex;gap:10px;align-items:flex-start;background:color-mix(in srgb,var(--red) 14%,var(--card));border-radius:12px;padding:12px 14px;margin:6px 0 16px;color:var(--label)}
@@ -129,21 +132,25 @@ h1{font-size:34px;line-height:1.1;font-weight:700;letter-spacing:-.022em;margin:
 .gtitle{font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1.15}.gsub{color:var(--label2);font-size:13px;margin-top:2px;font-variant-numeric:tabular-nums}
 .gstats{display:flex;gap:22px}.gstat{text-align:right}.gstat b{font-size:22px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;display:block;line-height:1.15}
 .gstat b i{font-style:normal;font-size:13px;font-weight:500;color:var(--label2);margin-left:1px}.gstat small{font-size:12px;color:var(--label2)}
-.gbar{height:100%;background:var(--green);border-radius:2px;transition:width 500ms var(--ease)}
+.gbar{height:100%;background:var(--tint);border-radius:2px;transition:width 500ms var(--ease)}
 .gcard .lb{height:5px;margin:0 0 14px}
 .gnote{margin:0 0 12px;padding:10px 14px;background:var(--fill);border-radius:10px;font-size:14px;color:var(--label);max-width:75ch}
 .gfind{display:flex;flex-direction:column}
 .gf{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-top:.5px solid var(--sep);font-size:14px}
-.gfn{font-weight:500}.gft{color:var(--label2);text-align:right}.gft.pr{color:var(--green);font-weight:600}
+.gfn{font-weight:500}.gft{color:var(--label2);text-align:right}.gft.pr{color:var(--tint);font-weight:600}
 .gweeksw{padding:14px 18px 10px}
 .gweeks{display:flex;gap:14px;align-items:flex-start;overflow-x:auto}
 .gw{cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:34px}
 .gwb{height:44px;width:18px;display:flex;align-items:flex-end;background:var(--fill);border-radius:5px;overflow:hidden}.gwb i{display:block;width:100%;background:var(--tint);border-radius:5px}
 .gw b{font-size:13px;font-variant-numeric:tabular-nums}.gw small{font-size:11px;color:var(--label2)}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:0 16px;align-items:start}
+.gfold{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;font:inherit;color:var(--label);background:var(--card);border:0;border-radius:14px;padding:12px 16px;margin:8px 0;cursor:pointer}
+.gfold b{font-weight:600}.gfold small{display:block;color:var(--label2);font-size:13px;margin-top:1px}.gfold i{font-style:normal;font-size:22px;color:var(--label2);transition:transform .35s var(--ease)}.gfold.open i{transform:rotate(90deg)}
+.gfold-in{margin:4px 0 12px;animation:gfin .4s var(--ease)}@keyframes gfin{from{opacity:0;transform:translateY(-6px)}}
 .gexday{margin-top:18px;color:var(--label)}.gexday:first-of-type{margin-top:6px}.gexgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
 .gex{background:var(--card);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;min-width:0}
 .gex-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.gex-name{font-weight:600;line-height:1.25}
-.chip.pr{background:var(--green);color:#fff}
+.chip.pr{background:var(--tint);color:#fff}
 .gex-best{font-size:26px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}.gex-best small{display:block;font-size:12px;font-weight:400;letter-spacing:0;color:var(--label2);margin-top:2px}
 .gex-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--label2);margin-top:4px}.gex-foot b{color:var(--label);font-variant-numeric:tabular-nums}.gex-foot em{font-style:normal;font-size:12px}
 .spark{width:84px;height:26px;flex:none;fill:none;stroke:var(--tint);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.spark circle{fill:var(--tint);stroke:none}
@@ -205,6 +212,7 @@ html.native .chat{padding-top:28px}
 .tlwrap{display:flex;flex-direction:column;padding:0;overflow:hidden}
 .group+.tlwrap{margin-top:8px}
 .tlsc{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:18px 14px 18px 58px;-webkit-mask-image:linear-gradient(transparent 0,#000 16px,#000 calc(100% - 16px),transparent 100%);mask-image:linear-gradient(transparent 0,#000 16px,#000 calc(100% - 16px),transparent 100%)}
+.tlstill{max-height:none}.tlstill .tlsc{overflow:visible;-webkit-mask-image:none;mask-image:none}
 .tlbar{flex:none;display:flex;gap:6px;align-items:center;padding:7px 14px 7px 58px;overflow:hidden}.tlbar:empty{display:none}
 .tlbar.up{border-bottom:.5px solid var(--sep)}.tlbar.dn{border-top:.5px solid var(--sep)}
 .tlchip{min-width:0;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:20px;padding:0 9px;border-radius:10px;
@@ -413,11 +421,14 @@ select{appearance:none;-webkit-appearance:none;background:var(--fill);border:0;b
   </aside>
 </div>
 <div id="toast" role="status"></div>
+<script src="/gymkit.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let WKINFO = null;
 const WK_BASE = -28, WK_N = 120; let wkX = -WK_BASE, wkInit = true, scrollMem = {};
+let wrPoll = false, wrEdit = null, wrAns = {};   // weekly review: polling, the user's unsaved text and answers
+const gymOpen = new Set();   // plan days unfolded on the Gym page (closed by default, as on the phone)
 let mailPoll = false, D = null, gymEx = null, gymWeek = null, laterOpen = true, openRows = new Set(), view = (location.hash || '#today').slice(1);
 const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const FULL = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
@@ -442,7 +453,7 @@ function gymWeekView(key, g) {
   const num = w => w == null ? 'BW' : +w, setTxt = sets => { const out = []; sets.forEach(x => { const t = num(x.w) + '×' + x.reps, l = out[out.length - 1]; l && l[0] === t ? l[1]++ : out.push([t, 1]); }); return out.map(([t, c]) => c > 1 ? `${c} × ${t}` : t).join('  ·  '); };
   const sets = log.reduce((n, s) => n + s.exercises.reduce((m, e) => m + (e.sets || []).length, 0), 0);
   const vol = log.reduce((n, s) => n + s.exercises.reduce((m, e) => m + (e.sets || []).reduce((a, x) => a + (x.w || 0) * x.reps, 0), 0), 0);
-  const feelCol = f => f <= 2 ? 'var(--orange)' : f >= 4 ? 'var(--green)' : 'var(--tint)';
+  const feelCol = f => f <= 2 ? 'var(--orange)' : f >= 4 ? 'var(--tint)' : 'var(--label)';
   const cards = log.map(s => `<div class="gh">${esc(fmt(s.date))} · ${esc(s.day)}${s.feel ? ` · feel <span style="color:${feelCol(s.feel)}">${s.feel}/5</span>` : ''}</div><div class="group">
     ${s.note ? `<div class="gnote" style="padding:10px 16px">${esc(s.note)}</div>` : ''}
     ${s.exercises.map(e => `<div class="ghist"><div><b>${esc(e.name)}</b></div><div class="sets">${e.skipped || !(e.sets || []).length ? '<span style="color:var(--label2)">Skipped</span>' : esc(setTxt(e.sets))}</div></div>`).join('')}</div>`).join('');
@@ -571,6 +582,31 @@ function examInClass(ev, cls) {
   const e0 = hm(ev.t), e1 = ev.te ? hm(ev.te) : e0 + 60, c0 = hm(cls.t), c1 = cls.te ? hm(cls.te) : c0 + 60;
   return (course.length ? course : all).some(w => title.has(w)) && e0 >= c0 && e1 <= c1;
 }
+// One thing in one class slot is one row (tests/test_upcoming.py runs this in node). A Blackboard item of the class's course,
+// or the user's own event that examInClass puts in that class, takes the class's place: on 2026-11-16 the Calculus class,
+// the user's "Calculus quiz" and BB's "Quiz" were three side-by-side blocks, and the last two counted as an overlap. The
+// merged row keeps the user's wording if there is one, stays graded (red, counted) if BB has an item, and keeps the
+// class's room and session. The other titles go into its notes.
+function inClassMerge(rows) {
+  const inSlot = (r, c) => {
+    const s = hm(r.t), e = r.te && hm(r.te) > s ? hm(r.te) : s, c0 = hm(c.t), c1 = c.te ? hm(c.te) : c0 + 60;
+    return s >= c0 && (e > s ? e <= c1 : s < c1);
+  };
+  const ofCourse = (r, c) => r.kind === 'deadline' && r.base && c.base && (r.base.startsWith(c.base) || c.base.startsWith(r.base));
+  for (const c of rows.filter(r => r.cat === 'class' && r.t && r.kind === 'calendar')) {
+    const inside = rows.filter(r => r !== c && r.day === c.day && r.t && !r.merged && inSlot(r, c) && (ofCourse(r, c) || examInClass(r, c)));
+    if (!inside.length) continue;
+    const own = inside.find(r => r.kind === 'calendar'), graded = inside.find(r => r.kind === 'deadline'), lead = own || graded;
+    const titles = [...new Set(inside.map(r => r.title))].filter((t, _, all) => !all.some(o => o !== t && t.toLowerCase().includes(o.toLowerCase())));
+    const merged = {...lead, t: c.t, te: c.te, base: c.base, loc: lead.loc || c.loc, kind: graded ? 'deadline' : lead.kind, cat: graded ? 'deadline' : lead.cat,
+      title: lead.title, full: lead.full || lead.title, cal: [...new Set([lead.cal, c.cal, ...inside.map(r => r.cal)])].join(', '), merged: inside.length + 1,
+      sub: ['In class: ' + c.title, c.sub].filter(Boolean).join(' · '),
+      notes: [...titles.filter(t => t !== lead.title).map(t => 'Also: ' + t), ...inside.map(r => r.notes)].filter(Boolean).join('\n')};
+    rows.splice(rows.indexOf(c), 1, merged);
+    for (const r of inside) rows.splice(rows.indexOf(r), 1);
+  }
+  return rows;
+}
 function collect(from, to) {
   const rows = [], inRange = d => d >= from && d < to;
   const mine = new RegExp(`^(${D.owner ? D.owner.replace(/[^\p{L}\p{N} -]/gu, '') + '|' : ''}my|flight|fly|flug)\\b`, 'iu');
@@ -611,6 +647,7 @@ function collect(from, to) {
     const r = out[i], head = r.title.split(' · ')[0].toLowerCase();
     if (r.kind === 'routine' && out.some(o => o.kind === 'calendar' && o.day === r.day && o.title.toLowerCase().startsWith(head))) out.splice(i, 1);
   }
+  inClassMerge(out);
   const timed = out.filter(r => r.t && r.kind !== 'routine' && !r.theirs);
   for (const a of timed) for (const b of timed) {
     if (a === b || a.day !== b.day) continue;
@@ -639,6 +676,31 @@ function priorities() {
 const pending = () => (D.proposals || []).filter(p => p.status === 'new');
 const unconfirmed = () => D.registry.filter(r => r.confirmed !== 'true');
 
+/* ---------- weekly review (scripts/weekly_review.py drafts; only Apply writes state.md) ---------- */
+function weeklyBlock() {
+  const W = D.weekly || {}, dec = (D.projects && D.projects.counts && D.projects.counts.decisions) || 0;
+  const when = W.next_slot ? `${DAYS[new Date(W.next_slot).getDay()]} ${+W.next_slot.slice(8, 10)} ${MONTHS[+W.next_slot.slice(5, 7) - 1].slice(0, 3)} ${W.next_slot.slice(11, 16)}` : '';
+  const err = W.error ? `<div class="empty"><b>Last run failed:</b> ${esc(W.error)}</div>` : '';
+  if (W.running) return `<div class="gh">Weekly review</div><div class="group"><div class="empty">Working on the draft… (about a minute)</div></div>`;
+  if (W.status !== 'draft') {
+    const last = W.status === 'applied' ? `Last one applied ${esc((W.applied_at || '').slice(0, 10))}.` : W.status === 'dismissed' ? 'Last draft dismissed.' : 'No draft yet.';
+    return `<div class="gh">Weekly review</div><div class="group">${err}<div class="wr-q"><div class="txt">${last} The next draft is made ${esc(when)}.</div>
+      <button class="pill ghost press" data-wr="redraft">Make a draft now</button></div></div>`;
+  }
+  const qs = W.questions || [], txt = wrEdit && wrEdit.created === W.created ? wrEdit.md : W.manual_md;
+  const li = l => l && l.length ? `<ul class="wr-list">${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+  return `<div class="gh">Weekly review · week of ${esc(W.week_of)}</div><div class="group">${err}
+    ${qs.map(q => `<div class="wr-q"><div class="txt">${esc(q.text)}</div><input class="field" data-wq="${esc(q.id)}" value="${esc(wrAns[q.id] ?? q.answer ?? '')}" placeholder="Your answer (leave empty to skip)" aria-label="Answer"></div>`).join('')}
+    ${qs.length ? `<div class="wr-bar"><button class="pill press" data-wr="fold">Update the draft with my answers</button></div>` : ''}
+    ${(W.answered || []).length ? `<div class="foot">Already worked in: ${W.answered.map(a => esc(a.text) + ' → ' + esc(a.answer)).join(' · ')}</div>` : ''}
+    ${(W.changes || []).length ? `<div class="foot">What the draft changed:</div>${li(W.changes)}` : ''}
+    <textarea class="wr-md" id="wr-md" aria-label="New manual part of state.md">${esc(txt || '')}</textarea>
+    <div class="wr-bar"><button class="pill press" data-wr="apply">Apply to state.md</button><button class="pill ghost press" data-wr="redraft">Make a new draft</button><button class="pill ghost press" data-wr="dismiss">Dismiss</button></div>
+    ${dec ? `<div class="foot">${dec} project question${dec > 1 ? 's' : ''} for this review ${dec > 1 ? 'are' : 'is'} on the Projects page.</div>` : ''}
+    ${(W.chat_saves || []).length ? `<div class="foot">Saved from the chat this week (fold into the vault notes in a Claude session):</div>${li(W.chat_saves)}` : ''}
+    <p class="foot">Replaces everything below the computed block in state.md and sets “Last reviewed”. The old text is kept in data/weekly_review_log.jsonl.</p></div>`;
+}
+
 /* ---------- fragments ---------- */
 function banner() {
   const c = D.calendar, age = c.generated_at ? Math.round(mins(c.generated_at)) : null;
@@ -646,7 +708,9 @@ function banner() {
   const p = [];
   if (D.demo) p.push('<b>Demo data.</b> Nothing here is real, and the calendar is never changed. Run ./setup.sh to use your own.');
   const rv = (D.state_md.match(/Last reviewed:\s*(\d{4}-\d{2}-\d{2})/) || [])[1];
-  if (rv && (new Date(D.now) - new Date(rv + 'T12:00')) / 864e5 > 7) p.push(`<b>Weekly review is due</b>: the manual parts of state.md (waiting on, decisions) were last reviewed ${rv}. Deadlines and priorities update on their own.`);
+  const W = D.weekly || {};
+  if (W.status === 'draft' && view !== 'review') p.push(`<b>Weekly review draft is ready</b>: ${(W.questions || []).length} question(s) on the Review page. Nothing changes until you press Apply.`);
+  else if (W.status !== 'draft' && rv && (new Date(D.now) - new Date(rv + 'T12:00')) / 864e5 > 8) p.push(`<b>Weekly review is overdue</b> (last ${rv}) and no draft was made${W.error ? ': ' + esc(W.error) : ''}. See the Review page.`);
   if (!c.ok || age === null || age > 60) p.push(`<b>Calendar is out of date</b> (${age ?? '?'} min old${c.error ? ', ' + esc(c.error) : ''}). Don’t plan from it.`);
   if (D.bb.error) p.push(`<b>BB Tracker:</b> ${esc(D.bb.error)}`);
   else if (bAge !== null && bAge > 360) p.push(`<b>BB Tracker data is ${bAge === null ? 'of unknown age' : Math.round(bAge / 60) + ' h old'}.</b>`);
@@ -683,7 +747,7 @@ function tlRange(rows) {
   const lo = Math.max(0, Math.floor((Math.min(...it.map(x => x.s)) - 45) / 60) * 60), hi = Math.min(1440, Math.ceil((Math.max(...it.map(x => x.e)) + 45) / 60) * 60);
   return {lo, hi: Math.max(hi, lo + 240), nowM};
 }
-function timeline(rows) {
+function timeline(rows, still) {
   const PX = TLPX, ev = tlItems(rows), {lo, hi, nowM} = tlRange(rows);
   ev.sort((a, b) => a.s - b.s || b.e - a.e);
   // Lanes per overlap chain, then each block widens into free lanes on its right (as Calendar does).
@@ -697,7 +761,7 @@ function timeline(rows) {
     lanes[l] = x.le; x.l = l; cluster.push(x); cEnd = Math.max(cEnd, x.le);
   }
   flush();
-  const nowY = (nowM - lo) / 60 * PX, showNow = nowM >= lo && nowM <= hi;
+  const nowY = (nowM - lo) / 60 * PX, showNow = !still && nowM >= lo && nowM <= hi;
   const hours = []; for (let h = lo / 60; h <= hi / 60; h++) { const y = (h * 60 - lo) / 60 * PX;
     hours.push(`<div class="th" style="top:${y}px">${showNow && Math.abs(y - nowY) < 12 ? '' : `<span>${String(h).padStart(2, '0')}:00</span>`}</div>`); }
   const blocks = ev.map(x => { const h = Math.max(26, (x.e - x.s) / 60 * PX - 2), one = h < 46, loc = x.r.loc || '';
@@ -739,8 +803,11 @@ function briefing() {
   const line = (k, v) => `<div class="bl"><b>${k}</b><span>${esc(v)}</span></div>`;
   return `<div class="brief"><span class="eyebrow">Today’s briefing</span>${dl ? line('Next graded', `${nice(dl.course)} ${fmtIn(new Date(dl.due) - now)}`) : ''}${line('Overlaps', clash)}${line('Not this week', paused.join(', ') || 'Nothing')}</div>`;
 }
+// Another day: all-day items as a list, timed items in the same day grid as today (overlaps side by side), full height, no scrolling.
 function dayGroup(rows, d, today) {
-  return `<div class="gh">${heading(d, today)}</div><div class="group">${rows.length ? rows.map(evRow).join('') : '<div class="empty">Nothing scheduled.</div>'}</div>`;
+  const timed = rows.filter(r => r.t), loose = rows.filter(r => !r.t);
+  if (!rows.length) return `<div class="gh">${heading(d, today)}</div><div class="group"><div class="empty">Nothing scheduled.</div></div>`;
+  return `<div class="gh">${heading(d, today)}</div>${loose.length ? `<div class="group">${loose.map(evRow).join('')}</div>` : ''}${timed.length ? `<div class="group tlwrap tlstill"><div class="tlsc">${timeline(timed, true)}</div></div>` : ''}`;
 }
 function cdOf(when) {
   const h = (new Date(when.length > 10 ? when : when + 'T23:59') - Date.now()) / 36e5;
@@ -856,7 +923,7 @@ const V = {
   },
   review() {
     const unc = unconfirmed();
-    return `<h1>Review</h1><p class="subtitle">Things waiting for your decision</p>${banner()}
+    return `<h1>Review</h1><p class="subtitle">Things waiting for your decision</p>${banner()}${weeklyBlock()}
       <div class="gh">Project statuses to confirm</div>
       <div class="group">${unc.map(r => `<div class="proj"><div class="info"><b>${esc(r.name)}</b><span class="tag kind">${esc(r.kind)}</span><small>${esc(r.evidence)}</small></div>
         <input class="field" data-rv="${esc(r.file)}" value="${esc(r.revisit)}" placeholder="Revisit date or trigger" aria-label="Revisit" ${r.status === 'on-hold' ? '' : 'hidden'}>
@@ -1004,12 +1071,12 @@ const V = {
   },
   gym() {
     const g = D.gym;
-    if (!g.sessions) return `<h1>Gym</h1><p class="subtitle">Nothing logged yet</p>${banner()}<div class="group"><div class="rem"><div class="txt">Log workouts in the Gym app on your phone; they land here within 15 minutes of saving.</div></div></div>`;
+    if (!g.sessions) return `<h1>Gym</h1><p class="subtitle">Nothing logged yet</p>${banner()}<div class="group"><div class="rem"><div class="txt">Log workouts on your phone; they show up here.</div></div></div>`;
     if (gymWeek) return gymWeekView(gymWeek, g);
     if (gymEx) { const e = g.exercises.find(x => x.name === gymEx); if (e) return gymDetail(e, g); gymEx = null; }
     const rv = g.review || {}, se = rv.session, wkTxt = rv.weekly;
     const wkEntries = Object.entries(g.weeks).slice(-8), wkMax = Math.max(1, ...wkEntries.map(e => e[1]));
-    const feelCol = f => f <= 2 ? 'var(--orange)' : f >= 4 ? 'var(--green)' : 'var(--tint)';
+    const feelCol = f => f <= 2 ? 'var(--orange)' : f >= 4 ? 'var(--tint)' : 'var(--label)';
     const spark = (ser, w = 96, h = 28) => {
       if (!ser || ser.length < 2) return '';
       const lo = Math.min(...ser), hi = Math.max(...ser), r = hi - lo || 1;
@@ -1031,7 +1098,10 @@ const V = {
         ${se.note ? `<p class="gnote">${esc(se.note)}</p>` : ''}
         ${notes.length ? `<div class="gfind">${notes.map(e => `<div class="gf"><span class="gfn">${esc(e.name)}</span><span class="gft${e.pr ? ' pr' : ''}">${esc(e.pr ? 'New PR' : e.skipped ? 'Skipped' : e.note)}</span></div>`).join('')}</div>` : ''}</div>`;
     } else if (wkTxt) sesHtml = '';
-    const wkHtml = wkTxt ? `<div class="gh">This week</div><div class="group"><div class="rem"><div class="txt" style="white-space:pre-line">${esc(wkTxt.text)}</div></div></div>` : '';
+    const wkHtml = wkTxt?.summary ? `<div class="group gcard" style="margin-top:14px">${GymKit.week(wkTxt.summary, wkTxt.week_of)}</div>`
+      : wkTxt ? `<div class="gh">Last week</div><div class="group"><div class="rem"><div class="txt" style="white-space:pre-line">${esc(wkTxt.text)}</div></div></div>` : '';
+    const mapFood = `<div class="g2"><div><div class="gh">Muscles</div><div class="group gcard">${GymKit.muscles({sessions: g.log, tags: g.muscles, standards: g.standards, bodyweight: g.bodyweight})}</div></div>
+      <div><div class="gh">Food</div><div class="group gcard">${GymKit.food(g.food, g.steps, g.burn)}</div></div></div>`;
     const propHtml = props ? `<div class="gh">Proposed changes</div><div class="group">${props}</div>` : '';
     const wkBars = `<div class="gweeks">${wkEntries.map(([k, n]) => `<div class="gw press" data-gweek="${esc(k)}"><div class="gwb"><i style="height:${Math.round(100 * n / wkMax)}%"></i></div><b>${n}</b><small>${esc(k.slice(5))}${k.slice(0, 4) !== String(new Date().getFullYear()) ? `<br>${esc(k.slice(0, 4))}` : ''}</small></div>`).join('')}</div>`;
     const exCard = e => {
@@ -1050,11 +1120,14 @@ const V = {
     const dayKeys = [...Object.keys(plan).filter(k => byDay[k]), ...(byDay.Other ? ['Other'] : [])];
     const ex = dayKeys.map(d => {
       const list = byDay[d].sort((x, y) => (plan[d]?.order.indexOf(x.name) ?? 0) - (plan[d]?.order.indexOf(y.name) ?? 0) || x.name.localeCompare(y.name));
-      return `<div class="gh gexday">${d === 'Other' ? 'Not in current plan' : esc(d) + (plan[d]?.title ? ` · ${esc(plan[d].title)}` : '')}</div><div class="gexgrid">${list.map(exCard).join('')}</div>`;
+      const open = gymOpen.has(d);
+      return `<button class="gfold press${open ? ' open' : ''}" data-gfold="${esc(d)}"><span><b>${d === 'Other' ? 'Not in plan' : esc(d)}</b><small>${d === 'Other' ? '' : esc(plan[d]?.title || '') + ' · '}${list.length} exercises</small></span><i>›</i></button>
+        ${open ? `<div class="gexgrid gfold-in">${list.map(exCard).join('')}</div>` : ''}`;
     }).join('');
     return `<h1>Gym</h1><p class="subtitle">${g.sessions} sessions · last ${esc(g.last)}</p>${banner()}
-      ${propHtml}${sesHtml}${wkHtml}
+      ${propHtml}${wkHtml}${sesHtml}
       <div class="gh">Sessions per week</div><div class="group gweeksw">${wkBars}</div>
+      ${mapFood}
       <div class="gh">Exercises</div>${ex}`;
   },
   notes() {
@@ -1066,7 +1139,7 @@ const V = {
 function nav() {
   $('nav').innerHTML = VIEWS.map(v => {
     if (!v) return '<hr>';
-    const n = v[0] === 'review' ? unconfirmed().length : v[0] === 'suggest' ? pending().length : v[0] === 'system' ? (D.health || []).filter(h => h.level === 'error').length : 0;
+    const n = v[0] === 'review' ? unconfirmed().length + ((D.weekly || {}).status === 'draft' ? 1 : 0) : v[0] === 'suggest' ? pending().length : v[0] === 'system' ? (D.health || []).filter(h => h.level === 'error').length : 0;
     return `<button class="press ${v[0] === view ? 'on' : ''}" data-v="${v[0]}"><svg viewBox="0 0 24 24">${ICON[v[0]]}</svg>${v[1]}${n ? `<span class="n">${n}</span>` : ''}</button>`;
   }).join('');
   $('nav').querySelectorAll('button[data-v]').forEach(b => b.onclick = () => { gymEx = null; gymWeek = null; view = b.dataset.v; location.hash = view; render(true); $('content').scrollTo(0, 0); });
@@ -1086,6 +1159,26 @@ function bind() {
     load();
   });
   p.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { b.disabled = true; try { await api('/api/mail/recheck', {mid: b.dataset.rm}); } catch { b.disabled = false; return; } toast('Reading it now.'); load(); });
+  const wm = $('wr-md'), W = D.weekly || {};
+  if (wm) wm.oninput = () => { wrEdit = {created: W.created, md: wm.value}; };
+  p.querySelectorAll('[data-wq]').forEach(i => i.oninput = () => { wrAns[i.dataset.wq] = i.value; });
+  const wrWatch = () => { if (wrPoll) return; wrPoll = true; const t = setInterval(async () => { await load(); if (!(D.weekly && D.weekly.running)) { clearInterval(t); wrPoll = false; toast(D.weekly.error ? 'The weekly review run failed.' : 'Draft updated.'); } }, 4000); };
+  p.querySelectorAll('[data-wr]').forEach(b => b.onclick = async () => {
+    const act = b.dataset.wr, body = {action: act, answers: {...wrAns}};
+    if (act === 'apply') {
+      body.manual_md = wm ? wm.value : null;
+      const open = (W.questions || []).some(q => (wrAns[q.id] ?? q.answer ?? '').trim());
+      if (open) { toast('Press “Update the draft with my answers” first, or clear the answers.'); return; }
+    }
+    b.disabled = true;
+    try { await api('/api/review/weekly', body); } catch { b.disabled = false; return; }
+    wrAns = {};
+    if (act === 'apply' || act === 'dismiss' || act === 'redraft') wrEdit = null;
+    if (act === 'apply') toast('state.md updated. Reviewed today.');
+    if (act === 'fold' || act === 'redraft') { await load(); wrWatch(); return; }
+    load();
+  });
+  if (W.running && view === 'review') wrWatch();
   const mc = $('mail-check');
   if (mc) {
     const poll = () => { if (mailPoll) return; mailPoll = true; const t = setInterval(async () => { await load(); if (!(D.mail && D.mail.running)) { clearInterval(t); mailPoll = false; toast('Mail check finished.'); } }, 4000); };
@@ -1094,6 +1187,7 @@ function bind() {
   }
   p.querySelectorAll('[data-gweek]').forEach(c => c.onclick = () => { gymWeek = c.dataset.gweek; render(true); $('content').scrollTo(0, 0); });
   p.querySelectorAll('[data-gex]').forEach(c => c.onclick = () => { gymEx = c.dataset.gex; render(true); $('content').scrollTo(0, 0); });
+  p.querySelectorAll('[data-gfold]').forEach(b => b.onclick = () => { const d = b.dataset.gfold; gymOpen.has(d) ? gymOpen.delete(d) : gymOpen.add(d); render(); });
   p.querySelectorAll('[data-gback]').forEach(b => b.onclick = () => { gymEx = null; gymWeek = null; render(true); });
   p.querySelectorAll('[data-gp]').forEach(b => b.onclick = async () => {
     b.disabled = true;
@@ -1197,6 +1291,7 @@ function render(animate) {
   if (animate) { page.style.animation = 'none'; void page.offsetWidth; page.style.animation = ''; }
   closePop(); EVS = [];
   page.innerHTML = V[view]();
+  if (window.GymKit) GymKit.after();
   // Keep the scroll position of the time grids across refreshes; first time, start near the current hour.
   const sc = page.querySelector('[data-scroll]');
   if (sc) {
@@ -1249,6 +1344,10 @@ const suggestions = () => {
 };
 let chat = [], chatModel = 'smart', chatBusy = false;
 const store = {get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} }};
+// The chat survives the page's own reload (below): on 2026-11-16 the page kept old code for half an hour because it
+// would not reload while the chat box had focus, and that old code drew no confirm buttons.
+try { chat = JSON.parse(sessionStorage.getItem('chat') || '[]').filter(m => !m.status); } catch { chat = []; }
+const keepChat = () => { try { sessionStorage.setItem('chat', JSON.stringify(chat)); } catch {} };
 function md(t) {
   // Small subset: **bold**, `code`, "- " and "1. " lists, blank-line paragraphs. Escaped first.
   const inl = x => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
@@ -1265,6 +1364,7 @@ function md(t) {
 }
 function drawChat() {
   const log = $('chat-log');
+  if (!chatBusy) keepChat();
   if (!chat.length) {
     log.innerHTML = `${briefing()}<div class="sugg"><p>Ask about anything on the dashboard, or what to do next.</p>${suggestions().map(q => `<button class="press" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>`;
     log.querySelectorAll('[data-q]').forEach(b => b.onclick = () => ask(b.dataset.q));
@@ -1284,7 +1384,7 @@ function progress(m) {
 /* An ACTION line is a proposal from the model; nothing happens until its button is clicked. */
 const ACTION_RE = /^(?:ACTION|SAVED) (\{.*\})[ \t]*$/gm, SAVED_RE = /^SAVED (\{.*\})[ \t]*$/gm;
 const savedOf = m => Object.fromEntries([...m.content.matchAll(SAVED_RE)].map(x => { try { const j = JSON.parse(x[1]); return [j.key ?? j.fact, j]; } catch { return []; } }));
-const ACTION_LABEL = {add_task: 'Add task', add_event: 'Add to calendar', delete_event: 'Delete from calendar', remember: 'Save to Obsidian', unsave: 'Remove from Obsidian', save_playbook: 'Save playbook to Obsidian'};
+const ACTION_LABEL = {add_task: 'Add task', update_task: 'Update task', move_exam: 'Move in BB Tracker and calendar', add_event: 'Add to calendar', delete_event: 'Delete from calendar', remember: 'Save to Obsidian', unsave: 'Remove from Obsidian', save_playbook: 'Save playbook to Obsidian'};
 const actLabel = k => ACTION_LABEL[k] || ((D && D.action_labels) || {})[k];   // plugins add their own labels
 function actionsOf(m) {
   return [...m.content.matchAll(/^ACTION (\{.*\})[ \t]*$/gm)].map(x => { try { return JSON.parse(x[1]); } catch { return null; } }).filter(a => a && actLabel(a.kind));
@@ -1345,8 +1445,9 @@ async function ask(text) {
     }
     reply.status = null;
     if (!reply.content.trim()) throw new Error('Empty answer.');
-  } catch (e) { reply.err = true; reply.content = reply.content || e.message; drawChat(); }
-  chatBusy = false; sendState();
+  } catch (e) { reply.err = true; reply.content = reply.content || e.message; }
+  // Redraw once idle: the status line goes and the confirm buttons appear (they are hidden while chatBusy).
+  chatBusy = false; sendState(); drawChat();
 }
 function sizeInput() { const t = $('chat-text'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 120) + 'px'; }
 function sendState() { $('chat-send').disabled = chatBusy || !$('chat-text').value.trim(); }
@@ -1366,15 +1467,17 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && $('app').classList.
 $('app').classList.toggle('chat-open', store.get('chat-open', innerWidth >= 1300 ? '1' : '0') === '1');
 drawChat();
 
+if (window.GymKit) GymKit.init({rerender: () => render()});
 load();
 // Don't clobber a field the user is typing in.
-setInterval(() => { if (!/INPUT|SELECT/.test(document.activeElement?.tagName)) load(); }, 5 * 60 * 1000);
+setInterval(() => { if (!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) load(); }, 5 * 60 * 1000);
 // Reload the page itself when index.html changes on disk (edits show up without ⌘R).
 let pageV = null;
 setInterval(async () => {
   try {
     const v = (await (await fetch('/api/version', {cache: 'no-store'})).json()).v;
-    if (pageV !== null && v !== pageV && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) location.reload();
+    const a = document.activeElement, typing = /INPUT|SELECT/.test(a?.tagName) || (a?.tagName === 'TEXTAREA' && a.value.trim());
+    if (pageV !== null && v !== pageV && !chatBusy && !typing) { keepChat(); location.reload(); }
     else if (pageV === null || v === pageV) pageV = v;
   } catch (e) { /* server restarting: try again next tick */ }
 }, 4000);

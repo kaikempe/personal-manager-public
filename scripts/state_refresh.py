@@ -7,8 +7,8 @@ state.md has two parts:
   * everything else (waiting on, not in the calendar, open decisions, study plan): the user's and the weekly review's,
     kept untouched. `Last reviewed:` dates that part.
 
-Runs hourly from launchd (scripts/install_state.sh). If the manual part was last reviewed more than 7 days ago it
-sends one macOS notification per day (the weekly review is due). `--print` shows the block without writing.
+Runs hourly from launchd (scripts/install_state.sh). The weekly review itself is drafted by scripts/weekly_review.py;
+this run sends one reminder when a draft has waited 48 h. `--print` shows the block without writing.
 """
 import json
 import re
@@ -109,6 +109,19 @@ def build(o):
     return "\n".join(out)
 
 
+def review_reminder(now, send=None):
+    send = send or notify.send
+    doc = server.read_json(server.DATA / "data/weekly_review.json", {}) or {}
+    if doc.get("status") != "draft" or not doc.get("created"):
+        return False
+    if now - datetime.fromisoformat(doc["created"]) < timedelta(hours=48):
+        return False
+    n = len(doc.get("questions") or [])
+    send(f"The weekly review draft from {doc.get('week_of')} is still waiting ({n} question{'s' if n != 1 else ''}): "
+         "Review page on the dashboard.", phone=True, key=f"review-waiting:{doc.get('week_of')}")
+    return True
+
+
 def alerts(o, now, prev_errors=(), send=None):
     """What the hourly run tells the phone (scripts/notify.py; every key is sent once). Returns the names of the
     health errors seen now, for the next run.
@@ -134,12 +147,7 @@ def alerts(o, now, prev_errors=(), send=None):
         send(f'{nice(d["course"])} {d["title"].lower()}: the date is unclear (timetable says '
              f'{DAYS[was.weekday()]} {was.day} {MONTHS[was.month - 1]} {u["timetable"][11:16]}, an announcement changed it). '
              "Read the announcement.", phone=True, key=f'deadline-flag:{d["course"]}:{d["title"]}:{u["timetable"][:10]}')
-    if now.weekday() == 6 and now.hour >= 17:   # Sunday evening, with the weekly review: tasks that never got a date
-        old = [i["title"] for i in o.get("items", []) if i.get("type") == "task" and i.get("status") not in ("done", "dropped")
-               and (undated_days(i, now.date()) or 0) >= 2 * UNDATED_DAYS]
-        if old:
-            send(f'{len(old)} task{"s" if len(old) != 1 else ""} without a date for two weeks or more: ' + ", ".join(old[:4]) +
-                 ". Give each a day or drop it.", phone=True, key=f"undated:{now.date().isocalendar()[1]}")
+    # No phone alert for undated tasks (the user's call, 2026-11-17): the dashboard still lists them.
     errors = [r for r in o.get("health", []) if r.get("level") == "error"]
     for r in errors:
         if r["name"] in prev_errors:
@@ -172,14 +180,12 @@ def main():
         new = f"{head}\n\n{block}\n\n## {rest}"
     if new != text:
         path.write_text(new)
-    # one notification per day when the manual part is a week old
-    m = re.search(r"Last reviewed:\s*(\d{4}-\d{2}-\d{2})", text)
+    # The weekly review is drafted by scripts/weekly_review.py, which alerts once when the draft is ready. Here: one
+    # reminder per draft once it has waited 48 h. No daily "over a week old" nag: it said what was wrong, not what to do,
+    # and went unanswered for a week (2026-11-21 to 30). A review that is overdue with no draft is a health error instead.
     stamp = server.DATA / "data/state_refresh.json"
     st = json.loads(stamp.read_text()) if stamp.exists() else {}
-    today = datetime.now().date().isoformat()
-    if m and (datetime.now() - datetime.fromisoformat(m.group(1))).days > 7 and st.get("notified") != today:
-        notify.send("The weekly review is over a week old: state.md's manual sections need a look.", phone=True, key=f"review:{today}")
-        st["notified"] = today
+    review_reminder(datetime.now())
     if not server.pm_env.DEMO:
         try:
             st["errors"] = alerts(o, datetime.now(), st.get("errors", []))

@@ -10,7 +10,8 @@ shape the previous plan.json is kept and the problem is printed. Read-only: the 
 
 gym/ is a symlink to the iCloud folder "Manager Gym" (see scripts/install_gym.sh).
 plan.json also carries the next weeks' gym dates from add_gym.plan() so the phone knows which
-day it is training, including the Monday-off weeks.
+day it is training, including the Monday-off weeks, and the muscle tags of scripts/gym_muscles.json (`muscles`) and
+the strength standards of scripts/gym_standards.json (`standards`) for the app's muscle and strength maps.
 """
 import json
 import re
@@ -66,6 +67,18 @@ def schedule():
              "end": e["end"].strftime("%H:%M"), "day": f'Day {e["day"]}'} for e in events], generated
 
 
+def muscles():
+    """Exercise -> {primary, secondary} from gym_muscles.json (one source for gym_load and the phone's muscle map)."""
+    tags = json.loads((ROOT / "scripts/gym_muscles.json").read_text())["exercises"]
+    return {name: {k: t[k] for k in ("primary", "secondary", "std") if k in t} for name, t in tags.items()}
+
+
+def standards():
+    """Strength standards per slug; {} without scripts/gym_standards.json (it is not in the public export)."""
+    f = ROOT / "scripts/gym_standards.json"
+    return json.loads(f.read_text())["standards"] if f.exists() else {}
+
+
 def main():
     dry = "--dry-run" in sys.argv
     days = parse(note_body())
@@ -73,7 +86,8 @@ def main():
     if len(days) < 1 or bad:
         sys.exit(f"note did not parse as expected (days={list(days)}, empty={bad}); plan.json not touched")
     sched, generated = schedule()
-    out = {"days": days, "schedule": sched, "calendar_export": generated}
+    out = {"days": days, "schedule": sched, "calendar_export": generated, "muscles": muscles(),
+           "standards": standards()}
     text = json.dumps(out, indent=2, ensure_ascii=False) + "\n"
     if dry:
         print(text)

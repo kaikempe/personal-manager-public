@@ -80,8 +80,11 @@ def to_phone(text, notes, when, run=subprocess.run):
         raise RuntimeError((res.stderr or res.stdout or "reminders_io failed").strip()[:200])
 
 
-def send(text, title="Personal manager", phone=False, key=None, notes="", now=None, _mac=mac, _phone=to_phone):
-    """Returns what happened: {"mac": bool, "phone": "sent" | "off" | "duplicate" | "demo" | "error: ..."}."""
+def send(text, title="Personal manager", phone=False, key=None, notes="", now=None, urgent=False, _mac=mac,
+         _phone=to_phone):
+    """Returns what happened: {"mac": bool, "phone": "sent" | "off" | "duplicate" | "demo" | "error: ..."}.
+    `urgent`: ring now even in quiet hours (something that is gone within minutes, e.g. a freed appointment); the
+    phone's own Focus/Sleep mode still decides whether it makes a sound."""
     now = now or datetime.now()
     out = {"mac": False, "phone": "off"}
     text = " ".join(str(text).split())
@@ -99,7 +102,7 @@ def send(text, title="Personal manager", phone=False, key=None, notes="", now=No
             out["phone"] = "duplicate"
         else:
             try:
-                _phone(text, notes, alarm_time(now))
+                _phone(text, notes, now + LEAD if urgent else alarm_time(now))
                 out["phone"] = "sent"
             except (OSError, RuntimeError, subprocess.SubprocessError) as e:
                 out["phone"] = f"error: {e}"
