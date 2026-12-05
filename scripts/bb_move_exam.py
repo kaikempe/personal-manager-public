@@ -81,7 +81,8 @@ def plan(course, title, session):
 
 def atomic(path, text):
     tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(text, encoding="utf-8", newline="")
+    with open(tmp, "w", encoding="utf-8", newline="") as f:   # Path.write_text has no newline= before Python 3.10
+        f.write(text)
     os.replace(tmp, path)
 
 

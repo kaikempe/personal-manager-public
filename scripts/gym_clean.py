@@ -65,7 +65,8 @@ def clean(s, log):
         if drop:
             e["sets"], e["dropped"] = keep, e.get("dropped", []) + [{**x, "reason": f"1RM {e1rm(x):.0f} > {HIGH} x usual {m:.0f}"} for x in drop]
             record("fixes", {"id": s["id"], "name": e["name"], "sets": keep})
-            msgs.append(f'{e["name"]} {", ".join(f"{x["w"]:g}x{x["reps"]}" for x in drop)} (usual about {m / 1.27:.0f} kg x 8)')
+            sets = ", ".join("{:g}x{}".format(x["w"], x["reps"]) for x in drop)   # no nested quotes: Python < 3.12
+            msgs.append(f'{e["name"]} {sets} (usual about {m / 1.27:.0f} kg x 8)')
     return msgs
 
 
