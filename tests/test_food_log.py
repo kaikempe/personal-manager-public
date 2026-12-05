@@ -1,4 +1,4 @@
-"""The food log Gemini writes in the vault is parsed for the gym app (scripts/food_log.py), and the body map knows every
+"""The food log written in the vault (by the user or an assistant) is parsed for the gym app (scripts/food_log.py), and the body map knows every
 muscle the tags use (app/gym/gymkit.js vs scripts/gym_muscles.json).
 
     python3 -m unittest tests.test_food_log
@@ -41,7 +41,7 @@ class Parse(unittest.TestCase):
         self.assertEqual(d["targets"], {"p": 160, "kcal": 3100})
         day = d["days"]["2026-12-01"]
         self.assertEqual([r["food"] for r in day["rows"]], ["Chicken thighs", "Rice"])   # a meal named "meal" is a row
-        self.assertEqual((day["kcal"], day["p"]), (1108, 82))   # summed from rows, not Gemini's stale total
+        self.assertEqual((day["kcal"], day["p"]), (1108, 82))   # summed from rows, not a stale written total
         self.assertNotIn("2026-11-30", d["days"])   # a day without rows is left out
 
 

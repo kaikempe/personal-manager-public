@@ -33,13 +33,27 @@ inbox processing; they run under **your own** Claude login.
 python3 dashboard/server.py
 ```
 
-`setup.sh` does four things. It is safe to re-run.
-- Creates your private files from `examples/`: `state.md`, `items.json`, `registry/` and `CLAUDE.md`.
-- Asks a few questions and writes `config.env`.
-- Installs the 15-minute calendar export.
-- Checks for Claude Code.
+`setup.sh` is safe to re-run. It:
+- creates your private files from `examples/`: `state.md`, `items.json`, `registry/` and `CLAUDE.md`
+- asks a few questions and writes `config.env`
+- installs the 15-minute calendar export
+- checks for Claude Code
+- offers a menu of optional modules (mail, phone inbox, phone alerts, weekly review, vault, Siri, gym): say y to the
+  ones you want, and add or remove the rest later
 
-Everything personal is gitignored.
+Everything personal is gitignored. Next steps after setup: [docs/getting-started.md](docs/getting-started.md).
+
+## Documentation
+
+| guide | for |
+|---|---|
+| [Getting started](docs/getting-started.md) | from clone to your first plan: what to edit, how to use it |
+| [Modules](docs/modules.md) | every optional part: what it does, what it needs, how to turn it on and off |
+| [Build your own connector](docs/connectors.md) | calendar sources, chat actions, phone routes, checks |
+| [Phone](docs/phone.md) | capture from the phone, alerts on the phone, ask with Siri |
+| [Obsidian vault](docs/vault.md) | folder layout (all configurable), what is read and written |
+| [Gym](docs/gym.md) | the phone app on your own Netlify site, plan note, food log, steps |
+| [Plugins reference](plugins/README.md) | every plugin hook |
 
 ### If the calendar stays empty
 
@@ -59,20 +73,22 @@ number of events exported or what went wrong. Two fixes cover almost every case:
 | tool | how | setting |
 |---|---|---|
 | Apple Calendar, plus every account it syncs (iCloud, Exchange, Google) | EventKit, read-only | `PM_CALENDAR_SOURCES=eventkit` |
+| Any other calendar or system | a calendar-source plugin ([guide](docs/connectors.md#a-calendar-source-in-five-minutes)) | `PM_CALENDAR_SOURCES=eventkit,<name>` |
 | Google Calendar, Outlook / Office 365, school timetables | secret iCal links in `ics_feeds.txt`, read-only, no Apple permission needed | `PM_CALENDAR_SOURCES=ics` (or `eventkit,ics`) |
 | Writing events | only to one calendar you name, create-only, with a duplicate check | `PM_WRITE_CALENDAR` |
 | Feeds that must never be touched | hidden duplicates, never edited or deleted | `PM_READONLY_CALENDARS` |
 | Mail.app accounts | headers only. A model picks the mails that look like events, then reads only those | `MAIL_ACCOUNTS` |
-| Reminders list "Manager Inbox", folder `inbox/` | phone captures, filed automatically | `scripts/install_inbox.sh` |
-| Obsidian vault | chat memory, project notes, gym plan, food log (one table per day, written by you or any assistant with access to that folder) | `VAULT_DIR`, `PM_FOOD_NOTE` |
-| iPhone Health (steps) | a Shortcut posts the day's steps to the gym site; calories burned are estimated, not read from Health | `PM_BODYWEIGHT`, `PM_HEIGHT_CM`, `PM_AGE`, `PM_SEX` |
-| iPhone / Siri | ask the dashboard by voice through a private Tailscale link | `scripts/install_phone.sh` |
-| Anything else | a plugin: one Python file adds a confirmable chat action and phone routes | [`plugins/README.md`](plugins/README.md) |
+| Reminders list "Manager Inbox", folder `inbox/` | phone captures, filed automatically ([guide](docs/phone.md#capture-from-the-phone-inbox)) | `scripts/install_inbox.sh` |
+| Reminders list for alerts | alerts that need you away from the Mac ring on the phone | `PM_PHONE_LIST` |
+| Obsidian vault | chat memory, project notes, gym plan, food log ([layout, all folders configurable](docs/vault.md)) | `VAULT_DIR`, `PM_VAULT_*` |
+| iPhone Health (steps) | a Shortcut posts the day's steps to the gym site ([guide](docs/gym.md#steps-from-apple-health)); calories burned are estimated, not read from Health | `PM_BODYWEIGHT`, `PM_HEIGHT_CM`, `PM_AGE`, `PM_SEX` |
+| iPhone / Siri | ask the dashboard by voice through a private Tailscale link ([guide](docs/phone.md#ask-with-siri-phone)) | `scripts/install_phone.sh` |
+| Anything else | a plugin: one Python file adds a confirmable chat action, phone routes, checks or a calendar source | [guide](docs/connectors.md) |
 
-Optional modules stay silent until you set them up: the gym tracker (`app/gym`, `scripts/install_gym.sh`: workout log,
-body map of trained muscles, strength compared with other lifters at your bodyweight, food rings from the vault note,
-a weekly recap),
-BB Tracker (a separate open-source macOS app that collects Blackboard deadlines; point `BB_TRACKER_DATA` at its
+Optional modules stay silent until you set them up ([all of them](docs/modules.md)): the gym tracker
+([guide](docs/gym.md): workout log on your own Netlify site, body map of trained muscles, food rings from the vault
+note, a weekly recap), BB Tracker (a separate open-source macOS app, on GitHub as `bb-tracker`, that collects
+deadlines from Blackboard Learn; only useful if your school uses Blackboard: point `BB_TRACKER_DATA` at its
 `data.json`) and the daily vault sync (`scripts/install_vault.sh`).
 
 ## Configuration
@@ -84,17 +100,20 @@ setting with its default. The ones you are most likely to change:
 |---|---|---|
 | `PM_OWNER_NAME` | your first name: tasks are filed for it, and a flight whose title starts with it is yours | (empty) |
 | `PM_TIMEZONE` | IANA timezone | `UTC` |
-| `PM_CALENDAR_SOURCES` | `eventkit`, `ics`, or `eventkit,ics` | `eventkit` |
+| `PM_CALENDAR_SOURCES` | `eventkit`, `ics`, a plugin's source, comma separated | `eventkit` |
 | `PM_WRITE_CALENDAR` | the one calendar the tools may create events in | `Private` |
 | `PM_READONLY_CALENDARS` | feeds that are never touched (comma separated) | (empty) |
 | `MAIL_ACCOUNTS` | Mail.app account names for suggestions | `iCloud` |
 | `VAULT_DIR` | Obsidian vault | `~/Documents/Vault` |
+| `PM_VAULT_AREAS`, `PM_VAULT_PROJECTS`, `PM_VAULT_KNOWLEDGE`, `PM_VAULT_COURSES` | vault folders ([vault.md](docs/vault.md)) | `05 Areas`, `01 Projects`, `03 Knowledge`, `02 University/Courses` |
+| `PM_GYM_NOTE`, `PM_FOOD_NOTE` | gym plan and food log notes in the vault | `05 Areas/Gym.md`, `05 Areas/Food/Food log.md` |
 | `PM_CLASS_CALENDARS`, `PM_CLASS_TITLE`, `PM_CLASS_SKIP` | classes, for planning the gym after the last class | (empty) |
 | `PM_CHAT_RULES` | your own rules for the chat (travel mode, preferences) | `config/chat_rules.md` |
 | `PM_NEVER_ADD` | regex for events that must never be added, and are hidden | (empty) |
 | `PM_WEEKLY_REVIEW` | when the weekly review is drafted (day HH:MM) | `Sun 18:00` |
 | `PM_PHONE_LIST`, `PM_QUIET_HOURS` | Reminders list that carries alerts to your phone, and when they wait | (empty), `23:00-07:30` |
 | `PM_BODYWEIGHT` | kg, for strength standards and the calories-burned estimate | (empty) |
+| `PM_ASSISTANT_NAME` | who keeps your food log, as the gym app names it | `your assistant` |
 | `PM_LABEL_PREFIX` | LaunchAgent label prefix | `com.personal-manager` |
 
 ## Safety model
@@ -147,7 +166,8 @@ Each job is an optional LaunchAgent with its own `scripts/install_*.sh` (`--remo
 ```
 dashboard/   local web dashboard (server.py + index.html)
 scripts/     calendar export (EventKit + ICS), inbox and mail intake, health, gym, vault sync, settings (pm_env.py)
-plugins/     your own chat actions and phone routes (README + example)
+plugins/     your own chat actions, phone routes and calendar sources (README + two templates)
+docs/        guides: getting started, modules, connectors, phone, vault, gym
 app/         gym PWA (app/gym) and its Netlify functions (app/gym-functions)
 examples/    starter state.md, items.json and a registry entry
 tests/       python3 -m unittest discover -s tests   (standard library; no network, no model)

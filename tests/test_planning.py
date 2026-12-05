@@ -86,6 +86,82 @@ class DeadlineDates(unittest.TestCase):
         self.assertEqual([d["title"] for d in server.open_deadlines(rows, self.NOW)], ["Presentation", "Final Exam"])
 
 
+class RetakeIsNotTheFinal(unittest.TestCase):
+    """2026-12-05: two posts about an optional multiple-choice retake on 10 Dec made the tracker move the Calculus
+    final (timetable: Fri 11 Dec 11:30, session 30) onto Thu 10 Dec. The texts below are the real posts, minus the
+    student names of the shift list."""
+    ZONE = ZoneInfo("Europe/Berlin")
+    NOW = datetime(2026, 12, 5, 21, 0, tzinfo=ZONE)
+    POSTS = [
+        {"id": "_292300_1", "title": "Possibility for higher grades before final", "created": "2026-12-02T09:06:45.774Z",
+         "body": "After discussion and coordination with other groups, we concluded that this possibility is only open "
+                 "for students whose grade is less than 5, after the two Quizzes and the Midterm . For those in that "
+                 "situation, you have the option of taking an additional exam (all multiple-choice questions), whose "
+                 "mark will average with the one you have so far . If you do not take it, you will keep your current "
+                 "grade as it is. For those interested, please let me know ASAP, so that we can book a suitable room . "
+                 "Given the holiday constraints, the likeliest date is December 10th, but this isn't confirmed yet."},
+        {"id": "_292901_1", "title": "Details for retake before final exam (Dec 10th)", "created": "2026-12-04T11:34:26.591Z",
+         "body": "This retake will finally be on December 10th . A mock test is available for you in the Exams Section "
+                 "(Retakes folder). Cheatsheets are allowed , with the same constraints as so far ( only formulas and "
+                 "theory, but no solved exercises ) Because there's no availability for larger rooms (only those with 8 "
+                 "people can be booked), there'll be 2 shifts, both in Room T08.06. Shift 1 (11:10h - 12:30h) "
+                 "Shift 2 (12:30h - 13:50h)"},
+    ]
+    # The row as BB Tracker wrote it on 2026-12-05.
+    FINAL = {"course": "CALCULUS FOR COMPUTER SCIENCE", "course_id": "_171284_1", "source": "exam", "title": "Exam",
+             "kind": "exam", "session": 30, "location": "T-06.04", "done": False, "status": "open",
+             "due": "2026-12-10T11:30+01:00", "ends": "2026-12-10T12:50+01:00",
+             "timetable_due": "2026-12-11T11:30+01:00", "timetable_ends": "2026-12-11T12:50+01:00",
+             "date_source": "announcement",
+             "date_from": {"id": "_292300_1", "title": "Possibility for higher grades before final",
+                           "created": "2026-12-02T09:06:45.774Z"}}
+
+    def setUp(self):
+        p = mock.patch.object(server, "TZ", self.ZONE)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_the_final_stays_on_its_timetable_day(self):
+        [row] = server.open_deadlines([self.FINAL], self.NOW, (), "Private", self.POSTS)
+        self.assertEqual((row["due"][:16], row["ends"][:16]), ("2026-12-11T11:30", "2026-12-11T12:50"))
+        self.assertIn("another sitting", row["flag"])
+        self.assertNotIn("unclear", row["flag"])
+
+    def test_either_post_alone_is_enough(self):
+        for post in self.POSTS:
+            final = {**self.FINAL, "date_from": {k: post[k] for k in ("id", "title", "created")}}
+            [row] = server.open_deadlines([final], self.NOW, (), "Private", [post])
+            self.assertEqual(row["due"][:10], "2026-12-11", post["title"])
+
+    def test_the_title_alone_is_enough_without_the_body(self):
+        [row] = server.open_deadlines([self.FINAL], self.NOW, (), "Private")
+        self.assertEqual(row["due"][:10], "2026-12-11")
+
+    def test_a_tentative_date_keeps_the_timetable_and_names_the_possible_day(self):
+        post = {"id": "p", "title": "Final exam", "created": "2026-12-02T09:00:00Z",
+                "body": "Given the holiday constraints, the likeliest date for the final is December 10th, "
+                        "but this isn't confirmed yet."}
+        final = {**self.FINAL, "date_from": {"id": "p", "title": "Final exam", "created": post["created"]}}
+        [row] = server.open_deadlines([final], self.NOW, (), "Private", [post])
+        self.assertEqual(row["due"][:10], "2026-12-11")
+        self.assertIn("may move to Thu 10 Dec", row["flag"])
+
+    def test_a_retake_row_is_still_moved_by_a_retake_post(self):
+        post = self.POSTS[1]
+        retake = {**self.FINAL, "title": "Retake", "date_from": {k: post[k] for k in ("id", "title", "created")}}
+        [row] = server.open_deadlines([retake], self.NOW, (), "Private", [post])
+        self.assertEqual(row["due"][:10], "2026-12-10")
+        self.assertTrue(row["flag"].startswith("moved by announcement"))
+
+    def test_a_plain_move_of_the_final_is_still_believed(self):
+        post = {"id": "m", "title": "Final exam moved", "created": "2026-12-02T09:00:00Z",
+                "body": "The final exam will be held on December 10th at 11:30 in the usual room."}
+        final = {**self.FINAL, "date_from": {"id": "m", "title": post["title"], "created": post["created"]}}
+        [row] = server.open_deadlines([final], self.NOW, (), "Private", [post])
+        self.assertEqual(row["due"][:10], "2026-12-10")
+        self.assertIn("was Fri 11 Dec 11:30", row["flag"])
+
+
 class FixedDate(date):
     @classmethod
     def today(cls):

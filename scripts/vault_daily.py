@@ -2,8 +2,9 @@
 """Daily vault upkeep, run by the LaunchAgent <prefix>.vault (scripts/install_vault.sh):
   1. scripts/vault_sync.py: registry status, BB Tracker course facts and tech-hub links into the vault
   2. the vault's own _Meta/vault_check.py, if it has one: anything it flags is logged and shown as a notification
-  2b. scripts/gemini_audit.py: what changed in the folders Gemini can write to since the last snapshot, checked
-      against the vault rules (before the commit, so a flagged change is still visible as uncommitted)
+  2b. your own audit script, if PM_VAULT_AUDIT names one (e.g. a check of what an assistant with write access changed
+      since the last snapshot): it runs before the commit, so a flagged change is still visible as uncommitted;
+      a non-zero exit is shown as a notification
   3. if the vault is a git repository: commit every change (never pushed)
 Log: ~/Library/Logs/personal-manager-vault.log.
 
@@ -14,6 +15,7 @@ script, every git call failed with "Unable to read current working directory: Op
 its permission. A Homebrew upgrade to a new python path can lose the permission again, so any failing step
 posts a notification instead of failing silently.
 """
+import os
 import subprocess
 import sys
 from datetime import date, datetime
@@ -60,11 +62,14 @@ def main():
             print("\n".join(flags))
             notify("Vault check", "vault_check.py flagged something; see ~/Library/Logs/personal-manager-vault.log")
 
-    if (ROOT / "scripts/gemini_audit.py").exists():   # optional private add-on
-        code, out = run([sys.executable, str(ROOT / "scripts/gemini_audit.py")])
+    audit = pm_env.setting("PM_VAULT_AUDIT")
+    audit = Path(os.path.expanduser(audit)) if audit else None
+    if audit and not audit.is_absolute():
+        audit = ROOT / audit
+    if audit and audit.exists():
+        code, out = run([sys.executable, str(audit)])
         if code:
-            notify("Gemini audit", "Gemini changed something the vault rules forbid; see data/gemini_audit.json "
-                                   "and ~/Library/Logs/personal-manager-vault.log")
+            notify("Vault audit", f"{audit.name} flagged a change; see ~/Library/Logs/personal-manager-vault.log")
 
     if not (VAULT / ".git").exists():   # a failing git call on a real repo still counts as a failure below
         print("vault is not a git repository: no snapshot")

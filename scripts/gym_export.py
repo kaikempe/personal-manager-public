@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Read data/gym_log.jsonl: Gemini text, CSV, and the summary the dashboard shows.
+"""Read data/gym_log.jsonl: text to paste into an AI chat, CSV, and the summary the dashboard shows.
 
-    python3 scripts/gym_export.py            # Gemini text (same format as the phone app's "Copy for Gemini")
+    python3 scripts/gym_export.py            # AI chat text (same format as the phone app's "Copy for ..." button)
     python3 scripts/gym_export.py --csv
 """
 import json
@@ -51,7 +51,7 @@ def per_exercise(log):
     return out
 
 
-def gemini_text(log=None):  # keep identical to geminiText() in app/gym/index.html
+def chat_text(log=None):  # keep identical to chatText() in app/gym/index.html
     lines = ["My gym log (weight kg × reps), newest first, last 8 sessions per exercise. Compare my progress per exercise and say where I should add weight or reps."]
     for name, rows in sorted(per_exercise(load() if log is None else log).items()):
         done = [r for r in reversed(rows) if r["sets"]][:8]
@@ -90,4 +90,4 @@ def summary():
 
 
 if __name__ == "__main__":
-    print(csv_text() if "--csv" in sys.argv else gemini_text())
+    print(csv_text() if "--csv" in sys.argv else chat_text())

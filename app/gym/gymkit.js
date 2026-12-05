@@ -200,7 +200,8 @@
   function food(F, steps, burn) {
     css();
     steps = steps || {}; burn = burn || {};
-    if (!F || !F.days) return `<div class="gk"><div class="gk-empty">No food log yet. Tell Gemini what you ate.</div></div>`;
+    if (!F || !F.days) return `<div class="gk"><div class="gk-empty">No food log yet. Add meals to the food log note in your vault.</div></div>`;
+    const who = F.assistant && F.assistant !== "your assistant" ? esc(F.assistant) + " " : "";   // PM_ASSISTANT_NAME
     const T = { kcal: F.targets?.kcal || 0, p: F.targets?.p || 0 }, days = Object.keys(F.days).sort(), today = iso(new Date());
     const day = st.fday || today, D = F.days[day] || { rows: [], kcal: 0, p: 0 }, dn = new Date(day + "T12:00");
     const label = day === today ? "Today" : dn.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" });
@@ -218,7 +219,7 @@
         return `<button class="gk-wd${k === day ? " on" : ""}" data-gk="fday" data-k="${k}"><span class="gk-wb"><i style="height:${Math.round(100 * v / wmax)}%"></i><em style="bottom:${Math.round(100 * T.kcal / wmax)}%"></em></span>${new Date(k + "T12:00").toLocaleDateString("en-GB", { weekday: "narrow" })}</button>`; }).join("")}</div>
       ${D.rows.length ? `<div class="gk-list">${D.rows.map(r => row(`${esc(r.food)}<small>${esc(r.amount)}</small>`, `${r.kcal} kcal · ${r.p} g`)).join("")}</div>`
         : `<div class="gk-empty">Nothing logged${day === today ? " yet" : ""}.</div>`}
-      <div class="gk-foot">From your Gemini food log · line = ${T.kcal.toLocaleString("en-GB")} kcal target</div></div>`;
+      <div class="gk-foot">From your ${who}food log · line = ${T.kcal.toLocaleString("en-GB")} kcal target</div></div>`;
   }
   function week(sum, weekOf) {
     css();

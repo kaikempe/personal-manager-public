@@ -70,6 +70,14 @@ DEFAULTS = {
     "PM_AGE": "",                               # age in years, same
     "PM_SEX": "",                               # male or female: strength standards and the burn estimate
     "PM_FOOD_NOTE": "05 Areas/Food/Food log.md",  # vault note with the food log (one "### YYYY-MM-DD" table per day)
+    "PM_GYM_NOTE": "05 Areas/Gym.md",           # vault note with the workout plan (one table per day; docs/gym.md)
+    "PM_ASSISTANT_NAME": "your assistant",      # who keeps the food log, as the gym app names it (e.g. Gemini)
+    "PM_VAULT_AUDIT": "",                       # optional script run by vault_daily.py before the vault commit (exit 1 = notify)
+    # Vault folders, relative to VAULT_DIR (layout: docs/vault.md). A folder that does not exist is skipped.
+    "PM_VAULT_PROJECTS": "01 Projects",         # one note per project; registry status is copied in (vault_sync.py)
+    "PM_VAULT_COURSES": "02 University/Courses",  # course notes; the year indexes and University.md sit in its parent
+    "PM_VAULT_KNOWLEDGE": "03 Knowledge",       # Lessons/, Patterns/ (chat playbooks) and Tech/ (stack hubs) inside
+    "PM_VAULT_AREAS": "05 Areas",               # area notes the chat reads and saves "Learned in chat" facts into
     "PM_DEMO": "",                              # 1 = demo data, no calendar writes, no model calls
 }
 
@@ -89,6 +97,11 @@ LABEL_PREFIX = setting("PM_LABEL_PREFIX")
 BB_DATA = path("BB_TRACKER_DATA", DEFAULTS["BB_TRACKER_DATA"])
 DEV_ROOT = path("PM_DEV_ROOT", DEFAULTS["PM_DEV_ROOT"])
 DEMO = setting("PM_DEMO") == "1"
+
+
+def vault_path(key, *parts):
+    """A vault folder or note from its setting (PM_VAULT_*, PM_GYM_NOTE, PM_FOOD_NOTE), joined with parts."""
+    return VAULT.joinpath(setting(key), *parts)
 
 
 def chat_rules():

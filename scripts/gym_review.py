@@ -43,7 +43,7 @@ PLAN = ROOT / "gym/plan.json"
 REVIEW = DATA / "data/gym_review.json"
 PROPOSALS = DATA / "data/gym_proposals.json"
 STATE = DATA / "data/gym_review_state.json"
-GYM_MD = pm_env.VAULT / "05 Areas/Gym.md"
+GYM_MD = pm_env.vault_path("PM_GYM_NOTE")
 CLAUDE = os.environ.get("CLAUDE_BIN") or str(Path.home() / ".local/bin/claude")
 
 

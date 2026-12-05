@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read the Obsidian note "05 Areas/Gym.md" and publish plan.json for the phone app.
+"""Read the workout plan note in the vault (PM_GYM_NOTE, default "05 Areas/Gym.md"; format: docs/gym.md) and publish plan.json for the phone app.
 
     python3 scripts/gym_plan_sync.py --dry-run   # print what would be written
     python3 scripts/gym_plan_sync.py             # write gym/plan.json (+ history.json)
@@ -24,7 +24,7 @@ GYM = ROOT / "gym"
 sys.path.insert(0, str(ROOT / "scripts"))
 import pm_env  # noqa: E402
 
-NOTE = pm_env.VAULT / "05 Areas/Gym.md"
+NOTE = pm_env.vault_path("PM_GYM_NOTE")
 
 
 def note_body():

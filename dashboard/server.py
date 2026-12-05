@@ -441,21 +441,57 @@ def _when(iso):
     return t if t.tzinfo else t.replace(tzinfo=TZ)
 
 
-def checked_date(d):
+# An announcement about ANOTHER sitting of a course's exams: a retake, a resit, an extra or optional exam, something
+# held "before the final". Its date is that sitting's, never a move of the timetable exam (2026-12-05: "Possibility for
+# higher grades before final" named 10 Dec for an optional retake, and the tracker moved the final from 11 Dec onto it).
+SEPARATE_SITTING = re.compile(
+    r"(?i)\b(re-?takes?|re-?sits?|re-?exam(?:ination)?s?|make-?up (?:exam|test|quiz|session)"
+    r"|(?:additional|extra|optional|supplementary) (?:exam|test|quiz|sitting|attempt|chance)"
+    r"|before (?:the )?(?:final|midterm|exam)|higher grades?|improve (?:your|their) grades?)\b")
+# A date the announcement itself calls unsure. The timetable date stays until a later post confirms the move.
+TENTATIVE = re.compile(
+    r"(?i)\b(likel(?:y|iest)|probabl[ey]|tentative(?:ly)?|provisional(?:ly)?|not (?:yet )?confirmed"
+    r"|(?:is|are)n'?t (?:yet )?confirmed|to be confirmed|tbc|subject to change)\b")
+
+
+def _restored(d, flag):
+    """The row at its timetable date (and room), with `flag` saying why the announced date was not taken."""
+    out = {**d, "due": d["timetable_due"], "ends": d.get("timetable_ends") or d.get("ends"), "flag": flag}
+    if d.get("timetable_location"):
+        out["location"] = d["timetable_location"]
+    return out
+
+
+def checked_date(d, announcements=None):
     """A deadline row with a date the tracker took from an announcement, checked before it is trusted.
 
-    The tracker can move an exam to a date an announcement states and keeps the timetable's date beside it. A move to
-    a time BEFORE the announcement was posted cannot be right (seen 2026-11-09: a quiz "moved" to the morning of the
-    post, because the post also named another deadline). The timetable's date is not right either (the post moved the
-    exam), so such a row has NO date: it gets `unclear` (both candidate dates, the announcement and when it was posted)
-    and a flag telling the user to read the announcement. `due` still holds the timetable date, only so the row can be
-    sorted; nothing may present it as a deadline (see `open_deadlines`). A plausible move is kept and says where it
-    came from."""
+    The tracker can move an exam to a date an announcement states and keeps the timetable's date beside it.
+    `announcements` ({id: announcement}, the tracker's own list) gives the post's body; without it only its title is
+    read. In order:
+      - The post is about another sitting (`SEPARATE_SITTING`: retake, resit, extra exam, "before the final") and the
+        row itself is not one: the date belongs to that sitting, so the row keeps its timetable date.
+      - The post calls the date unsure (`TENTATIVE`: "likeliest date", "isn't confirmed"): the timetable date stays,
+        and the flag names the possible new date.
+      - A move to a time BEFORE the announcement was posted cannot be right (seen 2026-11-09: a quiz "moved" to the
+        morning of the post, because the post also named another deadline). The timetable's date is not right either
+        (the post moved the exam), so such a row has NO date: it gets `unclear` (both candidate dates, the
+        announcement and when it was posted) and a flag telling the user to read the announcement. `due` still holds
+        the timetable date, only so the row can be sorted; nothing may present it as a deadline (see
+        `open_deadlines`).
+      - Otherwise the move is kept and says where it came from."""
     if d.get("date_source") != "announcement" or not d.get("timetable_due"):
         return d
     src = d.get("date_from") or {}
     due, posted = _when(d.get("due")), _when(src.get("created"))
     name = f'announcement "{src.get("title")}"' if src.get("title") else "an announcement"
+    post = (announcements or {}).get(src.get("id")) or {}
+    text = f'{src.get("title") or post.get("title") or ""}. {post.get("body") or ""}'
+    other = SEPARATE_SITTING.search(text)
+    if other and not SEPARATE_SITTING.search(f'{d.get("title") or ""} {d.get("kind") or ""}'):
+        return _restored(d, f'{name} is about another sitting ("{other.group(1).lower()}"): timetable date kept')
+    if TENTATIVE.search(text) and due:
+        return _restored(d, f"{name} says it may move to {due.astimezone(TZ):%a %-d %b} (not confirmed): "
+                            "timetable date kept")
     if due and posted and due < posted:
         return {**d, "due": d["timetable_due"], "ends": d.get("timetable_ends"),
                 "flag": f"date unclear: {name} changed it, read it",
@@ -501,13 +537,15 @@ def settle_from_calendar(row, events, write_calendar):
     return hits[0] if len(hits) == 1 else None
 
 
-def open_deadlines(rows, now, events=(), write_calendar=None):
+def open_deadlines(rows, now, events=(), write_calendar=None, announcements=()):
     """Open deadlines from the tracker, soonest first, each with a local `due` and, where its date needs a second
     look, a `flag`. A row whose date is unclear is settled from the user's calendar when exactly one event fits
     (`settle_from_calendar`; flag 'date from your calendar: "…"'). Otherwise it keeps `unclear` (see `checked_date`) and
     stays in the list for UNCLEAR_DAYS after the announcement, however far the timetable date is in the past.
-    `overview()` keeps those rows out of every dated list."""
+    `overview()` keeps those rows out of every dated list. `announcements` is the tracker's list of posts: their
+    bodies let `checked_date` see what a moved date is really about."""
     write_calendar = write_calendar or pm_env.WRITE_CALENDAR
+    posts = {a.get("id"): a for a in announcements or () if a.get("id")}
     def over(d):  # an exam or deadline is over once its end (or, with no end, its due time) has passed
         t = _when(d.get("ends") or d.get("due"))
         return bool(t and t < now)
@@ -525,7 +563,7 @@ def open_deadlines(rows, now, events=(), write_calendar=None):
             return bool(posted and now - posted <= timedelta(days=UNCLEAR_DAYS))
         return to_local(d["due"])[:10] >= now.date().isoformat() and not over(d)
     # "submitted" is handed in and waiting for a grade: the tracker ticks it off, so it is not open work here either.
-    raw = [settle(checked_date(d)) for d in rows if not d.get("done") and d.get("status") != "submitted" and d.get("due")]
+    raw = [settle(checked_date(d, posts)) for d in rows if not d.get("done") and d.get("status") != "submitted" and d.get("due")]
     raw = [d for d in raw if current(d)]
     # The tracker can hold the same row twice (same course, title, start, end, kind): one row on the page.
     seen = set()
@@ -595,7 +633,7 @@ def overview():
     bb = read_json(BB_DATA, {})
     now = datetime.now(TZ).isoformat(timespec="seconds")
     now_dt = datetime.now(TZ)
-    every = open_deadlines(bb.get("deadlines", []), now_dt, events, pm_env.WRITE_CALENDAR)
+    every = open_deadlines(bb.get("deadlines", []), now_dt, events, pm_env.WRITE_CALENDAR, bb.get("announcements") or [])
     deadlines = [d for d in every if not d.get("unclear")]
     unclear = [d for d in every if d.get("unclear")]
     items = [{**i, "when": task_when(i, now[:10])} if i.get("type") == "task" else i for i in load_items()["items"]]
@@ -691,7 +729,9 @@ def booking_mails():
 
 
 VAULT = pm_env.VAULT
-VAULT_READ = ["05 Areas", "03 Knowledge/Patterns", "03 Knowledge/Lessons"]
+AREAS = pm_env.setting("PM_VAULT_AREAS")                       # vault folders, relative to VAULT (docs/vault.md)
+PATTERNS = pm_env.setting("PM_VAULT_KNOWLEDGE") + "/Patterns"
+VAULT_READ = [AREAS, PATTERNS, pm_env.setting("PM_VAULT_KNOWLEDGE") + "/Lessons"]
 # Never read into the chat, never written by it: secrets, ids, health, money, plus your own PM_SENSITIVE_EXTRA regex.
 SENSITIVE = re.compile(r"password|passwort|passcode|\biban\b|\bcvv\b|passport|pasaporte|\bnie\b|\bssn\b|api[_ -]?key|token|secret|"
                        r"diagnos|medication|salary|\bloan\b" + (f"|{pm_env.get('PM_SENSITIVE_EXTRA')}" if pm_env.get("PM_SENSITIVE_EXTRA") else ""), re.I)
@@ -956,7 +996,7 @@ def vault_name(name):
 
 
 def vault_write(kind, a):
-    """Append-only. 'remember': a dated bullet under '## Learned in chat' in an area note (05 Areas). 'save_playbook': a new
+    """Append-only. 'remember': a dated bullet under '## Learned in chat' in an area note (PM_VAULT_AREAS). 'save_playbook': a new
     pattern note 'Playbook - ...' (never overwrites). Both run only from a click on the dashboard."""
     if not VAULT.is_dir():
         raise ValueError("vault not found")
@@ -965,7 +1005,7 @@ def vault_write(kind, a):
         name, fact = vault_name(a.get("note")), vault_clean(a.get("fact"), 600)
         if not fact:
             raise ValueError("nothing to save")
-        path = VAULT / "05 Areas" / f"{name}.md"
+        path = VAULT / AREAS / f"{name}.md"
         new = not path.exists()
         text = path.read_text() if not new else (f'---\ntype: area\nsummary: "Facts about {name} that the user gave the dashboard chat."\n'
                                                   f"source: dashboard chat\nupdated: {today}\ntags: \n  - area\n---\n\n"
@@ -983,8 +1023,8 @@ def vault_write(kind, a):
         log_line(SAVES_LOG, {"id": sid, "status": "saved", "ts": datetime.now(TZ).isoformat(timespec="seconds"),
                              "note": name, "bullet": bullet.rstrip("\n"), "fact": fact})
         a["_id"] = sid
-        if new:  # every note in 05 Areas is listed in its index (the vault's CLAUDE.md rule; vault_check.py reports misses)
-            idx = VAULT / "05 Areas" / "Areas.md"
+        if new:  # every area note is listed in its index (the vault's CLAUDE.md rule; vault_check.py reports misses)
+            idx = VAULT / AREAS / "Areas.md"
             t = idx.read_text()
             line = f"- [[{name}]]: facts the user gave the dashboard chat.\n"
             idx.write_text(t.replace("\nBack to [[Home]]", line + "\nBack to [[Home]]", 1) if "\nBack to [[Home]]" in t else t + line)
@@ -994,13 +1034,13 @@ def vault_write(kind, a):
         steps, when = vault_clean(a.get("steps"), 2500), vault_clean(a.get("when") or a.get("summary"), 300)
         if not steps:
             raise ValueError("steps required")
-        path = VAULT / "03 Knowledge" / "Patterns" / f"Playbook - {title}.md"
+        path = VAULT / PATTERNS / f"Playbook - {title}.md"
         if path.exists():
             raise ValueError("a playbook with that name exists; not overwritten")
         path.write_text(f'---\ntype: pattern\nsummary: "{when.replace(chr(34), chr(39))}"\nstack: []\nseen_in: []\ncreated: "{today}"\n'
                         f'updated: "{today}"\ntags: \n  - pattern\n  - playbook\n---\n\n# Playbook - {title}\n\n## Pattern\n{steps}\n\n'
                         f"## Applies when\n{when}\n\n## Seen in\nDashboard chat, {today}.\n")
-        idx = VAULT / "03 Knowledge" / "Patterns" / "Patterns.md"
+        idx = VAULT / PATTERNS / "Patterns.md"
         text = idx.read_text()
         line = f"- [[Playbook - {title}]]: {when}\n"
         idx.write_text(text.replace("\nBack to [[Home]]", line + "\nBack to [[Home]]", 1) if "Back to [[Home]]" in text else text + line)
@@ -1027,7 +1067,7 @@ def unsave(sid):
     rec = next((r for r in chat_saves() if r["id"] == sid), None)
     if not rec or rec.get("status") != "saved":
         raise ValueError("nothing to undo for that save")
-    path = VAULT / "05 Areas" / f"{rec['note']}.md"
+    path = VAULT / AREAS / f"{rec['note']}.md"
     lines = path.read_text().splitlines(keepends=True) if path.exists() else []
     hit = next((i for i, l in enumerate(lines) if l.rstrip("\n") == rec["bullet"]), None)
     if hit is None:

@@ -96,7 +96,7 @@ def notes():
                 out["burn"] = {d: b[d]["total"] for d in out["steps"] if d in b}
         except Exception as e:  # noqa: BLE001
             print("energy:", e)   # past exercises renamed on the Mac; the phone fixes its copies
-    try:  # the food log Gemini keeps in the vault, last 5 weeks: shown read-only in the app
+    try:  # the food log note in the vault (PM_FOOD_NOTE), last 5 weeks: shown read-only in the app
         import food_log
         f = food_log.load()
         if f:

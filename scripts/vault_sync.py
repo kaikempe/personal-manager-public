@@ -6,7 +6,7 @@
 
 projects  registry/*.md status + confirmed -> the vault project note that names it in `registry:`;
           the Projects index is regrouped by status (lines are kept, never rewritten).
-courses   BB Tracker courses.json -> 02 University/Courses/<note>.md, matched by `bb_course_id`:
+courses   BB Tracker courses.json -> <PM_VAULT_COURSES>/<note>.md, matched by `bb_course_id`:
           credits, grading weights, term, status (from the term dates), the generated
           "## Structure (from BB Tracker, stable facts only)" section (sessions, assessment kinds by
           session number, syllabus readings by session, study packs in ~/Documents/BB Tracker/),
@@ -28,6 +28,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import pm_env  # noqa: E402
 
 VAULT = pm_env.VAULT
+PROJECTS = pm_env.vault_path("PM_VAULT_PROJECTS")
+COURSES = pm_env.vault_path("PM_VAULT_COURSES")
+UNI_DIR = COURSES.parent                           # year indexes and University.md
+KNOWLEDGE = pm_env.vault_path("PM_VAULT_KNOWLEDGE")
 BB_COURSES = pm_env.BB_DATA.parent / "courses.json"
 UNIVERSITY = pm_env.get("PM_UNIVERSITY")
 STUDY_PACKS = Path.home() / "Documents/BB Tracker"
@@ -93,7 +97,7 @@ def write(path, old, new, why):
 # ---------- projects ----------
 
 def sync_projects():
-    for note in sorted((VAULT / "01 Projects").glob("*.md")):
+    for note in sorted(PROJECTS.glob("*.md")):
         text = note.read_text(encoding="utf-8")
         fm, body = split(text)
         reg = get(fm, "registry")
@@ -114,11 +118,13 @@ def sync_projects():
 
 
 def regroup_index():
-    p = VAULT / "01 Projects/Projects.md"
+    p = PROJECTS / "Projects.md"
+    if not p.exists():
+        return   # no Projects index in this vault
     text = p.read_text(encoding="utf-8")
     fm, body = split(text)
     status = {}
-    for note in (VAULT / "01 Projects").glob("*.md"):
+    for note in PROJECTS.glob("*.md"):
         nfm, _ = split(note.read_text(encoding="utf-8"))
         if get(nfm, "type") == "project":
             status[note.stem] = (get(nfm, "status") or "unknown", get(nfm, "summary") or "")
@@ -275,13 +281,15 @@ def course_summary(fm, body, c):
 
 
 def sync_courses():
+    if not COURSES.is_dir():
+        return   # no course folder in this vault (PM_VAULT_COURSES): nothing to mirror
     try:
         bb = json.loads(BB_COURSES.read_text())
     except (OSError, ValueError) as e:
         changes.append(f"courses skipped: cannot read {BB_COURSES}: {e}")
         return
     by_id = {}
-    for f in (VAULT / "02 University/Courses").glob("*.md"):
+    for f in COURSES.glob("*.md"):
         cid = get(split(f.read_text(encoding="utf-8"))[0], "bb_course_id")
         if cid:
             by_id[cid] = f
@@ -314,7 +322,7 @@ def sync_courses():
 def new_course(c, info):
     year, sem = info[0], info[1]
     name = title_case(c["name"])
-    path = VAULT / "02 University/Courses" / f"{name}.md"
+    path = COURSES / f"{name}.md"
     if path.exists():
         changes.append(f"new course {c['name']} ({c['course_id']}): {path.name} exists without this id; not changed, ask the user")
         return None
@@ -327,7 +335,7 @@ def new_course(c, info):
             f"updated: {TODAY.isoformat()}\n---\n\n# {name}\n\n"
             f"{UNIVERSITY + ', ' if UNIVERSITY else ''}Year {year}, {sem_txt}. Deadlines and scores live in BB Tracker, not here.\n\n"
             f"Up: [[Year {year}]] · [[University]]\n\n## Notes\n{STUB}\n")
-    changes.append(f"02 University/Courses/{path.name}: new course note")
+    changes.append(f"{path.relative_to(VAULT)}: new course note")
     if DRY:
         return None
     path.write_text(text, encoding="utf-8")
@@ -336,13 +344,13 @@ def new_course(c, info):
 
 def sync_year_indexes():
     notes = {}
-    for f in (VAULT / "02 University/Courses").glob("*.md"):
+    for f in COURSES.glob("*.md"):
         t = f.read_text(encoding="utf-8")
         fm, body = split(t)
         notes[f.stem] = (get(fm, "year"), get(fm, "semester"), get(fm, "status"), get(fm, "credits"), STUB not in body)
     years = sorted({n[0] for n in notes.values() if n[0] and n[0].isdigit()}, key=int)
     for y in years:
-        p = VAULT / f"02 University/Year {y}.md"
+        p = UNI_DIR / f"Year {y}.md"
         if not p.exists():
             create_year(p, y)
             if DRY:
@@ -375,12 +383,12 @@ def create_year(p, y):
             f"summary_by: claude\nyear: {y}\nupdated: {TODAY.isoformat()}\n---\n\n# Year {y}\n\n"
             f"Course lines are kept by `vault_sync.py` from BB Tracker. Deadlines: [[BB Tracker]].\n\n"
             f"## Semester 1\n\n## Semester 2\n\n## Year-long\n\nUp: [[University]]\n")
-    changes.append(f"02 University/{p.name}: new year index (link it from University)")
+    changes.append(f"{p.relative_to(VAULT)}: new year index (link it from University)")
     if not DRY:
         p.write_text(text, encoding="utf-8")
-        u = VAULT / "02 University/University.md"
-        ut = u.read_text(encoding="utf-8")
-        if f"[[Year {y}]]" not in ut:
+        u = UNI_DIR / "University.md"
+        ut = u.read_text(encoding="utf-8") if u.exists() else ""
+        if ut and f"[[Year {y}]]" not in ut:
             write(u, ut, ut.replace(f"- [[Year {int(y) - 1}]]", f"- [[Year {y}]]\n- [[Year {int(y) - 1}]]", 1), f"links Year {y}")
 
 
@@ -393,17 +401,17 @@ HUB_FOOTER = ("_Links come from each note's `stack` (added by the personal manag
 
 def sync_hubs():
     want, summaries = {}, {}
-    for folder, section in zip(("01 Projects", "03 Knowledge/Lessons", "03 Knowledge/Patterns"), HUB_SECTIONS):
-        for f in (VAULT / folder).glob("*.md"):
+    for folder, section in zip((PROJECTS, KNOWLEDGE / "Lessons", KNOWLEDGE / "Patterns"), HUB_SECTIONS):
+        for f in folder.glob("*.md"):
             fm = split(f.read_text(encoding="utf-8"))[0]
             summaries[f.stem] = get(fm, "summary") or ""
             for hub in links(fm, "stack"):
                 want.setdefault(hub, []).append((section, f.stem))
-    for p in sorted((VAULT / "03 Knowledge/Tech").glob("*.md")):
+    for p in sorted((KNOWLEDGE / "Tech").glob("*.md")):
         if p.stem in want or get(split(p.read_text(encoding="utf-8"))[0], "type") == "tech":
             want.setdefault(p.stem, [])
     for hub, items in sorted(want.items()):
-        p = VAULT / "03 Knowledge/Tech" / f"{hub}.md"
+        p = KNOWLEDGE / "Tech" / f"{hub}.md"
         if not p.exists():
             changes.append(f"tech hub [[{hub}]] is listed in a stack but has no note (not created)")
             continue
