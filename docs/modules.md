@@ -17,7 +17,7 @@ The dashboard needs only your calendar. Everything else is a module you turn on 
 | **phone** | ask the dashboard with Siri | Claude Code; Tailscale; a Shortcut | `./scripts/install_phone.sh` | [phone.md](phone.md#ask-with-siri-phone) |
 | **vault** | an Obsidian vault as memory: chat facts, project notes in step with `registry/`, a daily snapshot | an Obsidian vault | `./scripts/install_vault.sh` | `VAULT_DIR`, [vault.md](vault.md) |
 | **gym** | a phone web app for workouts, a plan in your vault, sessions planned after your classes, food and steps | the vault; a free Netlify site | `./scripts/install_gym.sh` | [gym.md](gym.md) |
-| **BB Tracker** | Blackboard deadlines and exams in your priorities | the separate BB Tracker macOS app (published on GitHub as `bb-tracker`); only for schools on Blackboard Learn | set `BB_TRACKER_DATA` to its `data.json` | `BB_TRACKER_DATA`, `PM_BB_CALENDAR` |
+| **BB Tracker** | Blackboard deadlines and exams in your priorities | the separate [BB Tracker](https://github.com/kaikempe/bb-tracker) macOS app; only for schools on Blackboard Learn | set `BB_TRACKER_DATA` to its `data.json` | `BB_TRACKER_DATA`, `PM_BB_CALENDAR` |
 | **plugins** | your own chat actions, phone routes, checks and calendar sources | Python | drop a file in `plugins/` | [connectors.md](connectors.md) |
 
 ## What each module may touch

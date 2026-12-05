@@ -87,7 +87,7 @@ number of events exported or what went wrong. Two fixes cover almost every case:
 
 Optional modules stay silent until you set them up ([all of them](docs/modules.md)): the gym tracker
 ([guide](docs/gym.md): workout log on your own Netlify site, body map of trained muscles, food rings from the vault
-note, a weekly recap), BB Tracker (a separate open-source macOS app, on GitHub as `bb-tracker`, that collects
+note, a weekly recap), [BB Tracker](https://github.com/kaikempe/bb-tracker) (a separate open-source macOS app that collects
 deadlines from Blackboard Learn; only useful if your school uses Blackboard: point `BB_TRACKER_DATA` at its
 `data.json`) and the daily vault sync (`scripts/install_vault.sh`).
 
