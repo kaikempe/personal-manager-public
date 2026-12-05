@@ -33,10 +33,12 @@ JOBS = {
     f"{P}.mail-suggest": ("Mail suggestions (hourly)", "mail-suggest.log"),
     f"{P}.inbox": ("Inbox processing (every 5 min)", "personal-manager-inbox.log"),
     f"{P}.state": ("state.md refresh (hourly)", "personal-manager-state.log"),
+    f"{P}.review": ("Weekly review draft (Sun 18:00)", "personal-manager-review.log"),
     f"{P}.gym": ("Gym sync (every 15 min)", "personal-manager-gym.log"),
     f"{P}.vault": ("Vault sync (daily 21:30)", "personal-manager-vault.log"),
     f"{P}.dashboard": ("Dashboard server", "personal-manager-dashboard.log"),
     f"{P}.phone": ("Phone endpoint (Siri)", "personal-manager-phone.log"),
+    f"{P}.cita": ("Cita Previa watch (every 5 min)", "personal-manager-cita.log"),
 }
 KEEPALIVE = {f"{P}.dashboard", f"{P}.phone"}
 # A job that is not installed is an error only when config.env lists it in PM_REQUIRED_JOBS; the rest are optional.
@@ -88,6 +90,31 @@ def launchctl():
     return jobs
 
 
+def review_check(now):
+    """The weekly review: a draft waiting on the user is fine for two days; overdue with no draft means the job is not
+    working (error once its LaunchAgent is installed, so the hourly alert pushes it)."""
+    rev = re.search(r"^Last reviewed:\s*(\d{4}-\d{2}-\d{2})", STATE_MD.read_text(), re.M) if STATE_MD.exists() else None
+    if not rev:
+        return ("warn", "Weekly review", "no 'Last reviewed:' line in state.md")
+    days = (now.date() - datetime.fromisoformat(rev.group(1)).date()).days
+    doc = read_json(DATA / "weekly_review.json", {}) or {}
+    if doc.get("status") == "draft":
+        h = age(parse_time(doc.get("created")), now)
+        h = h / 60 if h is not None else 0
+        return ("warn" if h > 48 else "ok", "Weekly review", f"draft for {doc.get('week_of')} waiting on the Review page "
+                f"({round(h)} h); last applied {rev.group(1)}")
+    if days <= 8:
+        return ("ok", "Weekly review", f"last {rev.group(1)} ({days} days ago)")
+    if (DATA / ".weekly_review.lock").exists():
+        return ("ok", "Weekly review", "drafting now")
+    err = str(doc.get("error") or "")
+    if re.search(r"\b(usage|session|\d+-hour) limit\b", err, re.I):
+        return ("warn", "Weekly review", f"draft paused by the model's usage limit, retried hourly ({err[:80]})")
+    if not (AGENTS / f"{P}.review.plist").exists():
+        return ("warn", "Weekly review", f"last {rev.group(1)} ({days} days ago); drafting job not installed (scripts/install_review.sh)")
+    return ("error", "Weekly review", f"last {rev.group(1)} ({days} days ago) and no draft" + (f": {err[:120]}" if err else ""))
+
+
 def job_checks(loaded):
     out = []
     for label, (what, log) in JOBS.items():
@@ -123,7 +150,11 @@ def data_checks(now):
     st = read_json(DATA / "export_status.json", {})
     gen = parse_time((read_json(DATA / "calendar.json", {}) or {}).get("generated_at"))
     m = age(gen, now)
-    if not st.get("ok", False):
+    if not st and gen is None:
+        # Fresh install: nothing has run yet, which is not a failure.
+        out.append(("error", "Calendar data", "no export yet: run ./scripts/install_calendar_export.sh \"$PWD/data\" "
+                                              "(or ./setup.sh)"))
+    elif not st.get("ok", False):
         out.append(("error", "Calendar data", f"last export failed: {st.get('error') or 'unknown error'}"))
     elif m is None or m > 60:
         out.append(("error", "Calendar data", f"calendar.json generated {ago(m)} (stale after 60 min)"))
@@ -155,12 +186,7 @@ def data_checks(now):
     if m is not None or (AGENTS / f"{P}.state.plist").exists():
         out.append(("ok" if m is not None and m <= 150 else "warn", "state.md auto block", f"refreshed {ago(m)}"))
 
-    rev = re.search(r"^Last reviewed:\s*(\d{4}-\d{2}-\d{2})", STATE_MD.read_text(), re.M) if STATE_MD.exists() else None
-    if rev:
-        days = (now.date() - datetime.fromisoformat(rev.group(1)).date()).days
-        out.append(("warn" if days > 7 else "ok", "Weekly review", f"last {rev.group(1)} ({days} days ago)"))
-    else:
-        out.append(("warn", "Weekly review", "no 'Last reviewed:' line in state.md"))
+    out.append(review_check(now))
 
     bb = read_json(BB_DATA, None)
     if bb is None:
@@ -181,11 +207,43 @@ def data_checks(now):
         m = age(datetime.fromtimestamp(p.stat().st_mtime).astimezone(), now) if p.exists() else None
         out.append(("ok" if m is not None and m <= limit else "warn", name, f"log written {ago(m)}"))
 
+    out += moved_exam_checks(now)
+
     gp = read_json(DATA / "gym_proposals.json", {}) or {}
     open_gp = [p for p in gp.get("proposals", []) if p.get("status") == "pending"] if isinstance(gp, dict) else []
     if open_gp:
         out.append(("ok", "Gym proposals", f"{len(open_gp)} weight change(s) waiting on the Gym page and in the phone app"))
     return out
+
+
+def moved_exam_checks(now, bb=None, cal=None, cfg_mtime=None):
+    """Does the calendar show every exam BB Tracker has moved (`exam_overrides`) at its new time? On 2026-11-16 a move
+    reached the dashboard but not Apple Calendar, which gets BB Tracker's events only when the app publishes them.
+    A miss is a warning for the first 3 hours after the move (the app syncs every 2 h), then an error."""
+    bb = read_json(BB_DATA, None) if bb is None else bb
+    cfg_path = BB_DATA.parent / "config.json"
+    cfg = read_json(cfg_path, {}) or {}
+    cal = read_json(DATA / "calendar.json", {}) if cal is None else cal
+    calname = pm_env.setting("PM_BB_CALENDAR")
+    if not bb or not cal or not cfg.get("exam_overrides"):
+        return []
+    events = [e for e in cal.get("events", []) if e.get("calendar") == calname]
+    if not events:
+        return []   # BB Tracker does not publish into a calendar here: nothing to compare
+    moved = [d for d in bb.get("deadlines") or [] if d.get("source") == "exam" and d.get("moved")
+             and (parse_time(d.get("due")) or now) > now]
+    miss = [d for d in moved if not any(e["title"].startswith(d["title"]) and parse_time(e["start"]) == parse_time(d["due"])
+                                        for e in events)]
+    if not moved:
+        return []
+    if not miss:
+        return [("ok", "Moved exams in calendar", f"{len(moved)} moved exam(s) show at their new time")]
+    if cfg_mtime is None:
+        cfg_mtime = datetime.fromtimestamp(cfg_path.stat().st_mtime).astimezone() if cfg_path.exists() else now
+    mins = (now - cfg_mtime).total_seconds() / 60
+    names = ", ".join(sorted({f'{d.get("course")}: {d["title"]}' for d in miss}))[:160]
+    return [("warn" if mins < 180 else "error", "Moved exams in calendar",
+             f"not yet at the new time in {calname}: {names}. Open BB Tracker and press Refresh now")]
 
 
 def plugin_checks():

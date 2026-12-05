@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Review gym sessions: what was done, what was skipped, what to change next time.
 
-    python3 scripts/gym_review.py             # what the ingest job does: review a new session, Sunday evening the week
+    python3 scripts/gym_review.py             # what the ingest job does: review a new session; from Monday 06:00 last week
     python3 scripts/gym_review.py --session   # review the latest session now
-    python3 scripts/gym_review.py --weekly    # weekly review now
+    python3 scripts/gym_review.py --weekly    # weekly review of the last full Monday-Sunday, now
     python3 scripts/gym_review.py --apply ID  # accept a weight proposal: edits one cell in the Obsidian Gym.md
     python3 scripts/gym_review.py --dismiss ID
     add --no-llm to skip the wording pass (the numbers never come from the model)
@@ -214,7 +214,7 @@ def plain(r):
 def reword(r, text, use_llm):
     if not use_llm:
         return text
-    prompt = ("You are the user's training log reviewer. Rewrite the facts below as at most 6 short plain lines: what they did, what they left out, "
+    prompt = ("You are the user's training log reviewer. Rewrite the facts below as at most 3 lines, each under 12 words: what they did, what they left out, "
               "what to change next time. Use only numbers and exercises that appear in the facts, invent nothing, no greeting, no emoji. "
               "Say it directly.\n\nFACTS (JSON):\n" + json.dumps(r, ensure_ascii=False) + "\n\nDETERMINISTIC SUMMARY:\n" + text)
     try:
@@ -328,9 +328,102 @@ def run_session(log, s, use_llm):
     return r
 
 
-def run_weekly(log, use_llm):
-    r = review_week(log, date.today())
-    r["text"] = reword(r, plain(r), use_llm)
+def week_facts(log, today):
+    """Everything the weekly analysis looks at: training, sets per muscle, strength levels, skipped work, food."""
+    import food_log
+    import gym_muscle_stats as ms
+    import pm_env
+    r = review_week(log, today)
+    start, end, month = r["week_of"], today.isoformat(), (today - timedelta(days=27)).isoformat()
+    mcfg = json.loads((ROOT / "scripts/gym_muscles.json").read_text())
+    names = [m for m in mcfg["muscle_names"] if m not in mcfg.get("optional_muscles", [])]   # neck, shins, serratus: not worth flagging
+    week_sets = ms.sets(log, start, end)
+    facts = {**{k: r[k] for k in ("week_of", "scheduled", "logged", "missed_dates", "sets_done", "sets_planned", "prs", "skipped_last_4_weeks")},
+             "target_sets_per_muscle_per_week": 10,
+             "sets_per_muscle_this_week": {m: round(v, 1) for m, v in sorted(week_sets.items(), key=lambda kv: -kv[1])},
+             "sets_per_muscle_4_week_avg": {m: round(v / 4, 1) for m, v in ms.sets(log, month, end).items()},
+             "muscles_not_trained_this_week": [m for m in names if not week_sets.get(m)],
+             "sessions": [{"date": x["date"], "day": x.get("day"), "feel": x.get("feel"), "note": x.get("note"),
+                           "exercises": [f'{e["name"]}: ' + (", ".join(f'{fmt(t.get("w"))}x{t["reps"]}' for t in e["sets"]) or "skipped") for e in x["exercises"]]}
+                          for x in log if start <= x["date"] <= end],
+             "plan": {d: [f'{e["name"]} {e.get("sets", "?")}x{e.get("reps", "?")}' for e in v["exercises"]] for d, v in read(PLAN, {}).get("days", {}).items()}}
+    # per plan day: what was planned, what was done, what was skipped, so the model cannot place an exercise on the wrong day
+    pvd = {}
+    for d, v in read(PLAN, {}).get("days", {}).items():
+        done = {e["name"] for x in log if start <= x["date"] <= end and x.get("day") == d for e in x["exercises"] if e["sets"]}
+        planned = [e["name"] for e in v["exercises"]]
+        pvd[d] = {"session_done": any(x.get("day") == d and start <= x["date"] <= end for x in log), "planned": planned,
+                  "done": sorted(done), "planned_but_skipped": [n for n in planned if n not in done], "extra_not_in_plan": sorted(done - set(planned))}
+    facts["plan_vs_done_by_day"] = pvd
+    try:  # decisions behind the plan (Gym.md "- Decision (...)" lines), so the recap does not undo them
+        import gym_plan_sync
+        facts["plan_decisions"] = [l.strip("- ").strip() for l in gym_plan_sync.note_body().splitlines() if l.lstrip().startswith("- Decision")]
+    except (OSError, SystemExit, Exception):  # noqa: BLE001
+        pass
+    bw = pm_env.setting("PM_BODYWEIGHT")
+    if bw:
+        facts["bodyweight_kg"] = float(bw)
+        facts["strength_vs_lifters_at_bodyweight"] = {m: f'{v["level"]}, beats {v["beats"]}%' for m, v in
+                                                      sorted(ms.strength(log, float(bw), today).items(), key=lambda kv: kv[1]["score"])}
+    hp = DATA / "data/health.json"   # steps from Apple Health (phone Shortcut, gym_pull.store_health)
+    steps = {d: v["steps"] for d, v in (json.loads(hp.read_text()) if hp.exists() else {}).items() if start <= d <= end}
+    if steps:
+        facts["steps"] = {"days_with_data": len(steps), "avg_per_day": round(sum(steps.values()) / len(steps)), "per_day": steps}
+        import energy
+        b = {d: v["total"] for d, v in energy.load().items() if d in steps}
+        if b:
+            facts["estimated_kcal_burned"] = {"note": "estimate from steps, gym time and body data, +-10%", "avg_per_day": round(sum(b.values()) / len(b)), "per_day": b}
+    f = food_log.load()
+    if f:
+        days = {d: v for d, v in f["days"].items() if start <= d <= end}
+        facts["food"] = {"targets": f["targets"], "days_logged": len(days),
+                         "avg_kcal": round(sum(v["kcal"] for v in days.values()) / len(days)) if days else None,
+                         "avg_protein_g": round(sum(v["p"] for v in days.values()) / len(days)) if days else None,
+                         "per_day": {d: {"kcal": v["kcal"], "protein_g": v["p"], "foods": [x["food"] for x in v["rows"]]} for d, v in sorted(days.items())}}
+    return r, facts
+
+
+def analyse(facts, use_llm):
+    """-> {"did": [...], "missed": [...], "change": [...]}: short lines from a model that read all the facts, or None."""
+    if not use_llm:
+        return None
+    prompt = ("You are this lifter's coach. Analyse their training week properly, using ONLY the facts below: sessions done vs "
+              "scheduled; sets per muscle vs the 10-a-week target (this week and 4-week average); muscles not trained; exercises "
+              "skipped or stalling; strength levels vs other lifters (weak points); food: average calories and protein vs targets, "
+              "days not logged, food quality; daily steps (activity); feel and notes. Then decide what should change: concrete edits to the workout plan "
+              "(add, swap or drop an exercise, sets per muscle, order) and to food (calories, protein, specific foods). "
+              "Check plan_vs_done_by_day before any plan suggestion: name the day an exercise is really on; never suggest adding "
+              "an exercise that day already has (if it was planned but skipped, say it was skipped); never suggest dropping one "
+              "from a day that does not have it. Respect plan_decisions: do not undo one unless the facts clearly show it failed, "
+              "and then say which decision. "
+              "Reply with ONLY a JSON object: {\"did\": [...], \"missed\": [...], \"change\": [...]}. did: up to 3 items, "
+              "missed: up to 3, change: up to 4, most important first. Each item under 14 words, plain and specific (numbers, "
+              "exercise and muscle names), no greeting, no emoji, invent nothing.\n\nFACTS (JSON):\n" + json.dumps(facts, ensure_ascii=False))
+    try:
+        res = subprocess.run([CLAUDE, "-p", "--model", "opus"], input=prompt, capture_output=True, text=True, timeout=300)
+        m = re.search(r"\{.*\}", res.stdout, re.S)
+        out = json.loads(m.group(0)) if res.returncode == 0 and m else None
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return None
+    if not isinstance(out, dict):
+        return None
+    clean = {k: [str(x)[:120] for x in out.get(k, []) if str(x).strip()][:n] for k, n in (("did", 3), ("missed", 3), ("change", 4))}
+    return clean if any(clean.values()) else None
+
+
+def last_sunday(today):
+    """End of the last complete Monday-Sunday week: yesterday on a Monday, last week's Sunday on a Sunday."""
+    return today - timedelta(days=today.weekday() + 1)
+
+
+def run_weekly(log, use_llm, today=None):
+    r, facts = week_facts(log, last_sunday(today or date.today()))
+    summary = analyse(facts, use_llm)
+    if summary:
+        r["summary"] = summary
+        r["text"] = "\n".join(f'{label}: {"; ".join(summary[k])}' for k, label in (("did", "Did"), ("missed", "Missed"), ("change", "Change")) if summary[k])
+    else:
+        r["text"] = plain(r)
     rev = read(REVIEW, {})
     rev["weekly"] = r
     write(REVIEW, rev)
@@ -361,10 +454,13 @@ def main():
     if unreviewed:   # review only the newest; older ones (a backlog) are marked reviewed without noise
         run_session(log, unreviewed[-1], use_llm)
         state["reviewed"] += [s["id"] for s in unreviewed]
+    # The recap always covers one whole Monday-Sunday (user's choice, 2026-12-01): it runs from Monday 06:00, so Sunday's late
+    # workout and dinner are in it; a Mac asleep on Monday catches up on the next run.
     now = datetime.now()
-    if now.weekday() == 6 and now.hour >= 18 and state["last_weekly"] != now.date().isoformat() and log:
+    week_of = (last_sunday(now.date()) - timedelta(days=6)).isoformat()
+    if state.get("last_week_of") != week_of and (now.weekday() != 0 or now.hour >= 6) and log:
         run_weekly(log, use_llm)
-        state["last_weekly"] = now.date().isoformat()
+        state["last_week_of"] = week_of
     write(STATE, state)
 
 

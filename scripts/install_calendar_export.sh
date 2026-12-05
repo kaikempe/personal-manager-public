@@ -70,7 +70,28 @@ launchctl bootstrap "gui/$UID" "$PLIST"
 launchctl kickstart -k "gui/$UID/$LABEL"
 
 echo "Step 2: waiting for the background job's first run..."
-sleep 8
-cat "$OUT/export_status.json" 2>/dev/null || echo "no export_status.json yet; see $LOG"
+# The background job asks macOS for Calendar access on its own, separately from Terminal: it is the part most
+# likely to fail on a new Mac, so wait for its first status and say plainly what happened.
+for _ in $(seq 1 30); do [ -f "$OUT/export_status.json" ] && break; sleep 1; done
+if "$PY" - "$OUT/export_status.json" "$PY" <<'PYCHECK'
+import json, os, sys
+path, py = sys.argv[1], sys.argv[2]
+try:
+    st = json.load(open(path))
+except (OSError, ValueError):
+    print("No result yet. The job may still be running: check again with  python3 scripts/health.py")
+    sys.exit(1)
+if st.get("ok"):
+    print(f"OK: the background job exported {st.get('events', '?')} events. It runs every 15 minutes.")
+    sys.exit(0)
+err = str(st.get("error") or "unknown error")
+print(f"The background job ran but failed: {err}")
+if "access" in err.lower():
+    print("Fix: System Settings > Privacy & Security > Calendars, turn on the entry for this interpreter:")
+    print(f"     {os.path.realpath(py)}")
+    print("     (if it is not listed, click +, press Cmd+Shift+G and paste that path). Then re-run this script.")
+sys.exit(1)
+PYCHECK
+then :; else echo "Log: $LOG"; fi
 echo
 echo "Uninstall: $0 --remove"

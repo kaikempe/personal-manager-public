@@ -13,7 +13,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        python: ["3.11", "3.13"]
+        python: ["3.9", "3.11", "3.13"]
+        exclude:   # ubuntu-latest (26.04) has no 3.9 build; 3.9 matters on macOS, where Apple's python3 is 3.9
+          - os: ubuntu-latest
+            python: "3.9"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

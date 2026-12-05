@@ -76,6 +76,15 @@ class DeadlineDates(unittest.TestCase):
                  "due": "2026-11-10T22:59:00.000Z"}]
         self.assertEqual([d["title"] for d in server.open_deadlines(rows, self.NOW)], ["Reflection"])
 
+    def test_two_exam_rows_moved_onto_one_class_are_one_sitting(self):
+        # 2026-11-12: the syllabus put the project presentation in sessions 28 and 29 ("... (Continuation)");
+        # the user's group presents in session 25, so both rows were moved there. One row, the shorter title.
+        slot = {"course": "PROGRAMMING", "source": "exam", "done": False, "status": "open", "kind": "assessment",
+                "due": "2026-11-18T08:00+01:00", "ends": "2026-11-18T09:20+01:00"}
+        rows = [{**slot, "title": "Presentation (Continuation)"}, {**slot, "title": "Presentation"},
+                {**slot, "title": "Final Exam", "due": "2026-12-14T09:00+01:00", "ends": "2026-12-14T11:00+01:00"}]
+        self.assertEqual([d["title"] for d in server.open_deadlines(rows, self.NOW)], ["Presentation", "Final Exam"])
+
 
 class FixedDate(date):
     @classmethod
@@ -239,7 +248,7 @@ class HourlyAlerts(unittest.TestCase):
         self.assertEqual([k for k, _ in sent], ["deadline-flag:CALCULUS:Quiz:2026-11-10"])
         self.assertIn("the date is unclear (timetable says Tue 10 Nov 09:00", sent[0][1])
 
-    def test_undated_tasks_are_called_out_on_sunday(self):
+    def test_undated_tasks_never_reach_the_phone(self):
         import state_refresh
         items = [{"type": "task", "status": "open", "title": "Get the residence card", "created": "2026-10-25"},
                  {"type": "task", "status": "open", "title": "Enroll in a lab", "created": "2026-10-28", "due": "2026-11-20"},
@@ -249,13 +258,11 @@ class HourlyAlerts(unittest.TestCase):
         self.assertIsNone(state_refresh.undated_days(items[1], self.NOW.date()))
         sent, _ = self.run_alerts({"items": items})                      # a Monday: nothing
         self.assertEqual(sent, [])
-        sunday = datetime(2026, 11, 15, 18, 0)
+        sunday = datetime(2026, 11, 15, 18, 0)                            # no phone alert, not even on Sunday
         got = []
         state_refresh.alerts({"proposals": [], "health": [], "bb": {"deadlines": []}, "items": items}, sunday,
                              send=lambda text, phone=False, key=None: got.append(text))
-        self.assertEqual(len(got), 1)
-        self.assertIn("Get the residence card", got[0])
-        self.assertNotIn("New thing", got[0])
+        self.assertEqual(got, [])
 
     def test_a_health_error_is_sent_only_when_it_lasts(self):
         health = [{"level": "error", "name": "Calendar data", "detail": "stale"}, {"level": "warn", "name": "Mail check", "detail": "paused"}]

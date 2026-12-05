@@ -80,6 +80,9 @@ def is_duplicate(s, log):
     return all(key(e) in same_day for e in s["exercises"] if e["sets"])
 
 
+import gym_clean  # noqa: E402
+
+
 def ingest():
     log = read_log()
     seen = {s["id"] for s in log}
@@ -101,6 +104,15 @@ def ingest():
             print(f"rejected {f.name}: {err}")
             continue
         if s["id"] not in seen and not is_duplicate(s, log):
+            msgs = gym_clean.clean(s, log)   # variant names -> known exercise; implausible sets left out
+            if msgs:
+                print("left out:", "; ".join(msgs))
+                try:
+                    import notify
+                    notify.send("Gym: not counted, far above your usual: " + "; ".join(msgs) + ". Re-log it if it was real.",
+                                title="Gym", phone=True, key="gym-outlier-" + s["id"])
+                except Exception:  # noqa: BLE001
+                    pass
             with LOG.open("a") as fh:
                 fh.write(json.dumps(s, ensure_ascii=False) + "\n")
             seen.add(s["id"])
@@ -128,6 +140,11 @@ def main():
             (GYM / "backup").mkdir(exist_ok=True)
             shutil.copyfile(LOG, GYM / "backup" / f"gym_log-{datetime.now():%Y-%m}.jsonl")
         print(f"{datetime.now():%F %T} ingested {new} new, {len(log)} total")
+    try:  # exercises typed in on the phone get muscle tags and a strength standard before plan.json ships them
+        import gym_classify
+        gym_classify.main()
+    except Exception as e:  # noqa: BLE001
+        print("classify:", e)
     try:  # keep plan.json fresh; a Notes/Calendar hiccup must not stop the ingest
         import gym_plan_sync
         sys.argv = sys.argv[:1]

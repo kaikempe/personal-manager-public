@@ -10,7 +10,8 @@ folder works as the planner.
 ## Try it in ten seconds
 
 ```
-git clone <this repo> personal-manager && cd personal-manager
+# copy the clone URL from the green Code button on GitHub, then:
+git clone <clone URL> personal-manager && cd personal-manager
 python3 dashboard/server.py --demo        # then open http://127.0.0.1:8765
 ```
 
@@ -23,7 +24,8 @@ the chat is off.
 
 ## Install
 
-You need macOS and Python 3.11 or newer. The Claude Code CLI is optional and adds the chat, mail suggestions and
+You need macOS and Python 3.9 or newer (the `python3` that comes with Apple's command line tools works; nothing to
+pip install for the dashboard). The Claude Code CLI is optional and adds the chat, mail suggestions and
 inbox processing; they run under **your own** Claude login.
 
 ```
@@ -39,6 +41,19 @@ python3 dashboard/server.py
 
 Everything personal is gitignored.
 
+### If the calendar stays empty
+
+The calendar export runs in the background, and macOS asks for Calendar access for it separately from Terminal.
+`setup.sh` (or `./scripts/install_calendar_export.sh "$PWD/data"`) waits for its first run and prints either the
+number of events exported or what went wrong. Two fixes cover almost every case:
+
+- **Access refused or never asked:** System Settings > Privacy & Security > Calendars, turn on the Python the
+  installer names (click + and paste its path if it is missing), then run the installer again.
+- **Don't want to give Calendar access at all:** use ICS links instead (`PM_CALENDAR_SOURCES=ics`, links in
+  `ics_feeds.txt`). They need no Apple permission.
+
+`python3 scripts/health.py` shows the state of every job; the log is `~/Library/Logs/calendar-export.log`.
+
 ## Connect your own tools
 
 | tool | how | setting |
@@ -49,12 +64,16 @@ Everything personal is gitignored.
 | Feeds that must never be touched | hidden duplicates, never edited or deleted | `PM_READONLY_CALENDARS` |
 | Mail.app accounts | headers only. A model picks the mails that look like events, then reads only those | `MAIL_ACCOUNTS` |
 | Reminders list "Manager Inbox", folder `inbox/` | phone captures, filed automatically | `scripts/install_inbox.sh` |
-| Obsidian vault | chat memory, project notes, gym plan | `VAULT_DIR` |
+| Obsidian vault | chat memory, project notes, gym plan, food log (one table per day, written by you or any assistant with access to that folder) | `VAULT_DIR`, `PM_FOOD_NOTE` |
+| iPhone Health (steps) | a Shortcut posts the day's steps to the gym site; calories burned are estimated, not read from Health | `PM_BODYWEIGHT`, `PM_HEIGHT_CM`, `PM_AGE`, `PM_SEX` |
 | iPhone / Siri | ask the dashboard by voice through a private Tailscale link | `scripts/install_phone.sh` |
 | Anything else | a plugin: one Python file adds a confirmable chat action and phone routes | [`plugins/README.md`](plugins/README.md) |
 
-Optional modules stay silent until you set them up: the gym tracker (`app/gym`, `scripts/install_gym.sh`),
-BB Tracker (Blackboard deadlines, `BB_TRACKER_DATA`) and the daily vault sync (`scripts/install_vault.sh`).
+Optional modules stay silent until you set them up: the gym tracker (`app/gym`, `scripts/install_gym.sh`: workout log,
+body map of trained muscles, strength compared with other lifters at your bodyweight, food rings from the vault note,
+a weekly recap),
+BB Tracker (a separate open-source macOS app that collects Blackboard deadlines; point `BB_TRACKER_DATA` at its
+`data.json`) and the daily vault sync (`scripts/install_vault.sh`).
 
 ## Configuration
 
@@ -73,6 +92,9 @@ setting with its default. The ones you are most likely to change:
 | `PM_CLASS_CALENDARS`, `PM_CLASS_TITLE`, `PM_CLASS_SKIP` | classes, for planning the gym after the last class | (empty) |
 | `PM_CHAT_RULES` | your own rules for the chat (travel mode, preferences) | `config/chat_rules.md` |
 | `PM_NEVER_ADD` | regex for events that must never be added, and are hidden | (empty) |
+| `PM_WEEKLY_REVIEW` | when the weekly review is drafted (day HH:MM) | `Sun 18:00` |
+| `PM_PHONE_LIST`, `PM_QUIET_HOURS` | Reminders list that carries alerts to your phone, and when they wait | (empty), `23:00-07:30` |
+| `PM_BODYWEIGHT` | kg, for strength standards and the calories-burned estimate | (empty) |
 | `PM_LABEL_PREFIX` | LaunchAgent label prefix | `com.personal-manager` |
 
 ## Safety model
@@ -96,7 +118,9 @@ sync goes to your own Netlify site.
 | Dashboard chat | the snapshot: calendar, deadlines, `state.md`, `CLAUDE.md`, matching vault notes, plus the conversation. It can search the web and read pages in your signed-in Chrome. It is told never to confirm, pay or type into forms, and it gets no form-fill or script tools, but it can click |
 | Mail suggestions (`scripts/mail_suggest.py`) | sender and subject of recent mail, then the full text of the mails it picks |
 | Inbox (`scripts/inbox_process.py`) | the text of open "Manager Inbox" reminders and files in `inbox/`. The session runs in this folder and can read its files |
-| Gym review (`scripts/gym_review.py`) | your logged workouts |
+| Weekly review (`scripts/weekly_review.py`) | the manual part of `state.md` (lines matching `PM_SENSITIVE_EXTRA` are replaced by placeholders), registry flags, open tasks and deadlines |
+| Gym review (`scripts/gym_review.py`) | your logged workouts; the weekly recap also gets the plan, sets per muscle, strength levels and the week's food log |
+| New exercise names (`scripts/gym_classify.py`) | the exercise name and the list of muscles to pick from |
 
 These make no model calls: the calendar export, ICS feeds, registry, dashboard pages and vault sync. Before you
 run the prompts in `scripts/` and `dashboard/server.py` against your accounts, read them, and read
@@ -115,6 +139,8 @@ Each job is an optional LaunchAgent with its own `scripts/install_*.sh` (`--remo
 | `state.md` auto block | hour | `scripts/state_refresh.py` |
 | dashboard, phone endpoint | always on | `dashboard/server.py`, `scripts/phone_server.py` |
 | gym sync, vault sync | 15 min, daily | `scripts/gym_ingest.py`, `scripts/vault_daily.py` |
+| food log push to the gym app | when the vault note changes | `scripts/gym_pull.py --push` (installed by `install_gym.sh`) |
+| weekly review draft | hourly, works once the slot has passed | `scripts/weekly_review.py` (`install_review.sh`) |
 
 ## Layout
 

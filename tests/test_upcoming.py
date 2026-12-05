@@ -178,3 +178,57 @@ class DuplicateRows(unittest.TestCase):
                "due": "2026-11-30T10:30+01:00", "ends": "2026-11-30T13:20+01:00"}
         self.assertEqual(len(server.open_deadlines([row, dict(row)], NOW, (), "Private")), 1)
         self.assertEqual(len(server.open_deadlines([row, {**row, "due": "2026-11-30T14:00+01:00"}], NOW, (), "Private")), 2)
+
+
+class OneRowPerClassSlot(unittest.TestCase):
+    """On 2026-11-16 the week showed the Calculus class, the user's "Calculus quiz" and BB's "Quiz" as three blocks in one
+    slot, and the quiz and BB's row counted as an overlap. `collect()` (with `inClassMerge`) is run here in node, with the
+    real function text: everything of the course inside its class slot is one row, graded if BB has an item."""
+
+    def collect(self, events, deadlines):
+        import json
+        import re
+        import shutil
+        import subprocess
+        if not shutil.which("node"):
+            self.skipTest("node not installed")
+        html = (ROOT / "dashboard/index.html").read_text()
+        grab = lambda pat: re.search(pat, html, re.S | re.M).group(0)
+        parts = [grab(r"^const dateOf.*?^const dowOf[^\n]*\n"), grab(r"^const nice = [^\n]*\n"), grab(r"^const dur = [^\n]*\n"),
+                 grab(r"^const baseTitle[^\n]*\n"), grab(r"^function examInClass\(ev, cls\) \{.*?\n\}\n"),
+                 grab(r"^function inClassMerge\(rows\) \{.*?\n\}\n"), grab(r"^function collect\(from, to\) \{.*?\n\}\n")]
+        d = {"calendar": {"events": events}, "bb": {"deadlines": deadlines}, "items": [], "write_calendar": "Private",
+             "course_filler": sorted(server.COURSE_FILLER), "owner": ""}
+        js = "const D = %s;\nconst DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];\n%s" % (json.dumps(d), "".join(parts)) + \
+             "console.log(JSON.stringify(collect('2026-11-16', '2026-11-17')));"
+        return json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+
+    CLASS = {"calendar": "Calendar", "title": "CALCULUS FOR COMPUTER SCIENCE (Ses. 24-24)", "start": "2026-11-16T12:00+01:00",
+             "end": "2026-11-16T13:20+01:00", "location": "T-06.04"}
+    OWN = {"calendar": "Private", "title": "Calculus quiz", "start": "2026-11-16T12:00+01:00", "end": "2026-11-16T13:20+01:00"}
+    BB = {"course": "CALCULUS FOR COMPUTER SCIENCE", "title": "Quiz", "due": "2026-11-16T12:00+01:00", "ends": "2026-11-16T13:20+01:00",
+          "location": "T-06.04", "from_calendar": None}
+
+    def test_class_own_event_and_bb_item_are_one_graded_row(self):
+        rows = self.collect([self.CLASS, self.OWN], [self.BB])
+        self.assertEqual(len(rows), 1)
+        r = rows[0]
+        self.assertEqual((r["title"], r["cat"], r["t"], r["te"], r["loc"]), ("Calculus quiz", "deadline", "12:00", "13:20", "T-06.04"))
+        self.assertIn("Session 24", r["sub"])
+        self.assertFalse(r.get("clash"))
+
+    def test_two_bb_items_in_one_class_are_one_row_without_overlap(self):
+        cont = {**self.BB, "title": "Quiz (Continuation)"}
+        rows = self.collect([self.CLASS], [self.BB, cont])
+        self.assertEqual([(r["title"], bool(r.get("clash"))) for r in rows], [("Calculus for Computer Science: Quiz", False)])
+
+    def test_own_event_alone_takes_the_class_slot_but_is_not_graded(self):
+        rows = self.collect([self.CLASS, {**self.OWN, "title": "Calculus presentation"}], [])
+        self.assertEqual([(r["title"], r["cat"]) for r in rows], [("Calculus presentation", "meeting")])
+
+    def test_other_courses_and_events_outside_the_slot_stay_separate(self):
+        rows = self.collect([self.CLASS, {**self.OWN, "title": "Country presentation"},
+                             {**self.OWN, "title": "Calculus review", "start": "2026-11-16T13:00+01:00", "end": "2026-11-16T14:00+01:00"}],
+                            [{**self.BB, "course": "MACROECONOMICS"}])
+        self.assertEqual(len(rows), 4)
+        self.assertTrue(all(r.get("clash") for r in rows))

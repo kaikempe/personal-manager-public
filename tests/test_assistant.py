@@ -165,6 +165,17 @@ class Health(unittest.TestCase):
                 rows = {n: (lv, d) for lv, n, d in health.data_checks(datetime.now().astimezone())}
         self.assertEqual(rows["Calendar data"][0], "error")
 
+    def test_fresh_install_says_how_to_start_the_export(self):
+        # Before the first run there is no status file: that is not a failed export, and the row says what to run.
+        with tempfile.TemporaryDirectory() as t:
+            with mock.patch.object(health, "DATA", Path(t)):
+                rows = {n: (lv, d) for lv, n, d in health.data_checks(datetime.now().astimezone())}
+        level, detail = rows["Calendar data"]
+        self.assertEqual(level, "error")
+        self.assertIn("no export yet", detail)
+        self.assertIn("install_calendar_export.sh", detail)
+        self.assertNotIn("failed", detail)
+
     def test_failed_mail_run_is_an_error(self):
         with tempfile.TemporaryDirectory() as t:
             Path(t, "mail_status.json").write_text('{"ok": false, "error": "Mail did not answer"}')

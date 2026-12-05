@@ -2,6 +2,8 @@
 # Sets up the gym tracker on the Mac: the iCloud folder "Manager Gym", the gym/ symlink in this repo,
 # and a LaunchAgent that runs scripts/gym_ingest.py every 15 minutes and whenever a workout file
 # lands in gym/sessions/. The same run refreshes plan.json (from Notes) and history.json.
+# A second LaunchAgent (<label>.food) watches the vault folder of the food log (PM_FOOD_NOTE) and re-publishes the
+# app's data the moment Gemini writes it, so the phone's Food tab is current within seconds.
 #
 #   ./scripts/install_gym.sh            install or update
 #   ./scripts/install_gym.sh --remove   stop and remove the LaunchAgent (folder and data stay)
@@ -17,16 +19,21 @@ LOG="$HOME/Library/Logs/personal-manager-gym.log"
 PY="$(command -v python3)"
 ICLOUD="$HOME/Library/Mobile Documents/com~apple~CloudDocs/Manager Gym"
 
+FOOD_LABEL="$LABEL.food"
+FOOD_PLIST="$HOME/Library/LaunchAgents/$FOOD_LABEL.plist"
+FOOD_DIR="$(cd "$ROOT/scripts" && python3 -c 'import pm_env; print((pm_env.VAULT / pm_env.setting("PM_FOOD_NOTE")).parent)')"
+
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+launchctl bootout "gui/$(id -u)/$FOOD_LABEL" 2>/dev/null || true
 if [ "${1:-}" = "--remove" ]; then
-  rm -f "$PLIST"
+  rm -f "$PLIST" "$FOOD_PLIST"
   echo "removed $LABEL"
   exit 0
 fi
 
 mkdir -p "$ICLOUD/sessions" "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
 [ -e "$ROOT/gym" ] || ln -s "$ICLOUD" "$ROOT/gym"
-grep -qx 'gym' "$ROOT/.gitignore" || echo 'gym' >> "$ROOT/.gitignore"
+grep -qx '/gym' "$ROOT/.gitignore" || echo '/gym' >> "$ROOT/.gitignore"   # root symlink only: a bare 'gym' also ignored app/gym/
 
 cat > "$PLIST" <<PLISTEOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -46,4 +53,24 @@ cat > "$PLIST" <<PLISTEOF
 </plist>
 PLISTEOF
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
+if [ -d "$FOOD_DIR" ]; then
+  cat > "$FOOD_PLIST" <<PLISTEOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$FOOD_LABEL</string>
+  <key>ProgramArguments</key>
+  <array><string>$PY</string><string>$ROOT/scripts/gym_pull.py</string><string>--push</string></array>
+  <key>WorkingDirectory</key><string>$ROOT</string>
+  <key>WatchPaths</key><array><string>$FOOD_DIR/</string></array>
+  <key>ThrottleInterval</key><integer>5</integer>
+  <key>StandardOutPath</key><string>$LOG</string>
+  <key>StandardErrorPath</key><string>$LOG</string>
+</dict>
+</plist>
+PLISTEOF
+  launchctl bootstrap "gui/$(id -u)" "$FOOD_PLIST"
+  echo "installed $FOOD_LABEL: publishes when $FOOD_DIR changes"
+fi
 echo "installed $LABEL: every 15 min and on new files in $ICLOUD/sessions/, log at $LOG"

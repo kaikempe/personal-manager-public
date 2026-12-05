@@ -35,6 +35,7 @@ if "--demo" in sys.argv:   # sample data in a temp folder: nothing real is read,
     os.environ.update(PM_HOME=str(_demo), PM_DEMO="1", PM_OWNER_NAME="Alex", VAULT_DIR=str(_demo / "vault"),
                       BB_TRACKER_DATA=str(_demo / "bb.json"), PM_CHAT_RULES="", PM_READONLY_CALENDARS="University",
                       PM_WRITE_CALENDAR="Private", PM_NEVER_ADD="")
+import bb_move_exam  # noqa: E402
 import cal_add  # noqa: E402
 import cal_write  # noqa: E402
 import gym_export  # noqa: E402
@@ -42,6 +43,8 @@ import gym_review  # noqa: E402
 import health  # noqa: E402
 import pm_env  # noqa: E402  (loads config.env)
 import proposals_store  # noqa: E402
+import mail_labels  # noqa: E402
+import weekly_review  # noqa: E402
 DATA = pm_env.DATA          # your files (items.json, state.md, registry/, data/); PM_HOME=examples/demo for the demo
 BB_DATA = pm_env.BB_DATA
 INBOX_DIR = DATA / "inbox"
@@ -527,6 +530,12 @@ def open_deadlines(rows, now, events=(), write_calendar=None):
     # The tracker can hold the same row twice (same course, title, start, end, kind): one row on the page.
     seen = set()
     raw = [d for d in raw if (k := (d.get("course"), d.get("title"), d.get("due"), d.get("ends"), d.get("kind"), d.get("source"))) not in seen and not seen.add(k)]
+    # Two timetable exam rows of one course in the same class slot are one sitting: the syllabus split it over two
+    # sessions ("Presentation", "Presentation (Continuation)") and the user moved both onto the session that is theirs.
+    # Keep the shortest title.
+    slot = set()
+    raw = [d for d in sorted(raw, key=lambda d: len(d.get("title") or ""))
+           if d.get("source") != "exam" or ((k := (d.get("course"), d.get("due"))) not in slot and not slot.add(k))]
     # Blackboard gradebook rows ("Midterm ... Version A") are UTC and describe an exam that the
     # timetable "exam" row already carries: keep the exam row, drop same-course same-day gradebook copies.
     exam_days = {(d.get("course"), to_local(d["due"])[:10]) for d in raw if d.get("source") == "exam"}
@@ -555,6 +564,31 @@ def task_when(item, today):
     return {"kind": "none", "date": None, "hint": ""}
 
 
+def gym_extras():
+    """What the Gym page's body map and food view need, the same data the phone app gets (muscle tags, strength
+    standards, bodyweight, the vault's food log)."""
+    plan = read_json(DATA / "gym/plan.json", {})
+    out = {"muscles": plan.get("muscles", {}), "standards": plan.get("standards", {})}
+    bw = pm_env.setting("PM_BODYWEIGHT")
+    if bw:
+        try:
+            out["bodyweight"] = float(bw)
+        except ValueError:
+            pass
+    out["steps"] = {d: v["steps"] for d, v in read_json(DATA / "data/health.json", {}).items()}
+    try:
+        import energy
+        out["burn"] = {d: v["total"] for d, v in energy.load().items()}
+    except Exception:  # noqa: BLE001
+        out["burn"] = {}
+    try:
+        import food_log
+        out["food"] = food_log.load()
+    except Exception:  # noqa: BLE001  (a vault hiccup must not break the overview)
+        out["food"] = None
+    return out
+
+
 def overview():
     cal, events = calendar_events()
     status = read_json(DATA / "data/export_status.json", {})
@@ -580,8 +614,10 @@ def overview():
         "gym": {**gym_export.summary(), "log": gym_export.load(), "plan": {d: {"title": v.get("title", ""), "order": [e["name"] for e in v.get("exercises", [])]}
                                                  for d, v in read_json(DATA / "gym/plan.json", {}).get("days", {}).items()},
                 "review": read_json(DATA / "data/gym_review.json", {}),
+                **gym_extras(),
                 "proposals": [p for p in read_json(DATA / "data/gym_proposals.json", {"proposals": []})["proposals"] if p["status"] == "pending"]},
         "state_md": (DATA / "state.md").read_text() if (DATA / "state.md").exists() else "",
+        "weekly": weekly_review.view(),
         "statuses": STATUSES,
         "write_calendar": pm_env.WRITE_CALENDAR,
         "course_filler": sorted(COURSE_FILLER),
@@ -747,9 +783,14 @@ def chat_context(messages=()):
 
 CHAT_SYSTEM = (
     "You are the assistant built into the user's personal-manager dashboard. Answer their questions about the data "
-    "snapshot they send and help them act on it. Style: answer first, concise, direct, no filler; max 3 ranked items for "
-    "'what now' questions, then name something concrete to drop or defer; push back if they are overcommitted or avoiding "
-    "the hard item. Plain text with short lists; no headings, no tables.\n"
+    "snapshot they send and help them act on it.\n"
+    "Length (the most important style rule): answer only what was asked, in 1-3 short sentences, under 60 words, unless "
+    "they ask for detail, a plan or a list. When they tell you a fact or a change, confirm the consequence in one line and "
+    "propose the action; do not add a briefing, today's priorities, other deadlines or advice they did not ask for. Never "
+    "explain internal files, settings or procedures (overrides, .ics, scripts, rules); if something can only be changed "
+    "outside this chat, say what and where in one short line. Do not restate what the action card already says. "
+    "For 'what now' questions only: max 3 ranked items, one line each, then one concrete thing to drop or defer; push "
+    "back if they are overcommitted or avoiding the hard item. Plain text; no headings, no tables.\n"
     "Be useful, not cautious. When they give you a fact (a cancelled class, a free slot, a time), use it and work out the "
     "consequence with the calendar: what is free, when the last commitment ends, how long the trip takes, when to leave. "
     "Do the arithmetic and give a yes/no with the times. If something decisive is unknown, state one assumption and answer "
@@ -777,6 +818,8 @@ CHAT_SYSTEM = (
     'ACTION {"kind":"add_task","title":"...","due":"YYYY-MM-DD","summary":"what this does"}\n'
     'ACTION {"kind":"add_event","title":"...","start":"YYYY-MM-DDTHH:MM","end":"YYYY-MM-DDTHH:MM","location":"...","summary":"..."}\n'
     'ACTION {"kind":"delete_event","title":"<exact calendar title>","start":"YYYY-MM-DDTHH:MM","summary":"..."}\n'
+    'ACTION {"kind":"move_exam","course":"<course name>","title":"<exam title as in the deadlines>","session":26,"summary":"..."}\n'
+    'ACTION {"kind":"update_task","id":"<task id from items.json>","due":"YYYY-MM-DD","notes":"...","summary":"..."}\n'
     'ACTION {"kind":"remember","note":"<area note title>","fact":"one dated, lasting fact","summary":"what is saved and where"}\n'
     'ACTION {"kind":"unsave","id":"<id from the recently-saved list>","summary":"what is removed"}\n'
     'ACTION {"kind":"save_playbook","title":"<what it does>","when":"when to use it","steps":"numbered steps, with the exact tools, URLs and rules that worked","summary":"..."}\n'
@@ -789,6 +832,9 @@ CHAT_SYSTEM = (
     "say a saved fact was wrong or should not have been saved, propose 'unsave' for it (it is done at once) and do not "
     "re-save it. If a playbook in the snapshot fits their request, follow its steps instead of rediscovering them, and say "
     "which one you used. Never save what only matters today.\n"
+    "When an exam or presentation moves to another class session, propose move_exam (it moves it in BB Tracker and in "
+    "the calendar; a continuation part moves with it). To change an existing task's date or notes, propose update_task "
+    "with its id; never add a second task for the same thing.\n"
     "The dashboard turns each line into a confirm button; nothing happens until they click it. Propose delete_event only "
     f"for an event in the {ACTION_CAL} calendar that they asked to remove, never for an event in any other calendar "
     "(classes, work, BB Tracker, shared calendars). Do not propose a change they did not ask for or that is already done."
@@ -1056,8 +1102,10 @@ def mail_check_now():
 def mail_recheck(mid):
     """Put one passed-over mail back in the queue (forget it was seen) and run a check."""
     skipped = read_json(DATA / "data/mail_skipped.json", {"mails": []})["mails"]
-    if not any(m["mid"] == mid for m in skipped):
+    hit = next((m for m in skipped if m["mid"] == mid), None)
+    if not hit:
         raise ValueError("that mail is not in the skipped list")
+    mail_labels.record(hit.get("acct"), hit.get("sender"), hit.get("subject"), "keep", "rescued from skipped list")
     for name, fn in (("mail_seen.json", lambda d: {k: v for k, v in d.items() if k != mid}),
                      ("mail_skipped.json", lambda d: {"mails": [m for m in d["mails"] if m["mid"] != mid]})):
         f = DATA / "data" / name
@@ -1077,6 +1125,24 @@ def act_chat(a):
         return vault_write(kind, a)
     if kind == "unsave":
         return unsave(str(a.get("id") or ""))
+    if kind == "move_exam":
+        if pm_env.DEMO:
+            raise ValueError("demo mode: BB Tracker is not changed")
+        try:
+            session = int(a.get("session"))
+        except (TypeError, ValueError):
+            raise ValueError("session number required")
+        return bb_move_exam.move(str(a.get("course") or ""), str(a.get("title") or ""), session, write=True)
+    if kind == "update_task":
+        # Changing the date of a task that exists, instead of a second copy (2026-11-16: "the old task stays open").
+        tid = str(a.get("id") or "")
+        if not any(i["id"] == tid and i.get("type") == "task" for i in load_items()["items"]):
+            raise ValueError("no such task")
+        due = str(a.get("due") or "")
+        if due and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", due):
+            raise ValueError("due must be YYYY-MM-DD")
+        upsert_item({"due": due or None, "notes": a.get("notes")}, tid)
+        return "Task updated"
     if kind in PLUGIN_ACTIONS:
         if pm_env.DEMO:
             raise ValueError("demo mode: plugin actions are off")
@@ -1172,7 +1238,31 @@ def act_proposal(pid, body):
                 block_sender(p["source"]["sender"])
             p["status"] = "dismissed"
         p["handled"] = datetime.now(TZ).isoformat(timespec="seconds")
+        src = p.get("source") or {}
+        mail_labels.record(src.get("account"), src.get("sender"), src.get("subject"),
+                           "keep" if action == "add" else "skip", {"add": "accepted", "dismiss": "dismissed", "block": "blocked sender"}[action])
     proposals_store.update(apply)
+
+
+def act_weekly(b):
+    """The Review page's weekly-review buttons. Only 'apply' writes state.md (the manual part, after the user's click)."""
+    action = b.get("action")
+    answers = b.get("answers") if isinstance(b.get("answers"), dict) else {}
+    if action in ("answers", "fold", "apply") and answers:
+        weekly_review.set_answers(answers)
+    if action == "answers":
+        return {"ok": True}
+    if action == "fold":
+        return weekly_review.start("--fold")
+    if action == "redraft":
+        return weekly_review.start("--now")
+    if action == "apply":
+        weekly_review.apply(b.get("manual_md"))
+        return {"ok": True}
+    if action == "dismiss":
+        weekly_review.dismiss()
+        return {"ok": True}
+    raise ValueError("unknown action")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1211,8 +1301,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, (ROOT / "dashboard/index.html").read_bytes(), "text/html; charset=utf-8")
         elif path == "/api/overview":
             self.send(200, overview())
-        elif path == "/api/version":  # lets the open page notice that index.html changed
-            self.send(200, {"v": (ROOT / "dashboard/index.html").stat().st_mtime_ns})
+        elif path == "/api/version":  # lets the open page notice that index.html (or the shared gym view) changed
+            self.send(200, {"v": max((ROOT / f).stat().st_mtime_ns for f in ("dashboard/index.html", "app/gym/gymkit.js"))})
+        elif path == "/gymkit.js":  # the body map and food view, shared with the phone app
+            self.send(200, (ROOT / "app/gym/gymkit.js").read_bytes(), "text/javascript; charset=utf-8")
         elif path == "/api/inbox":
             self.send(200, inbox())
         else:
@@ -1274,6 +1366,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, mail_recheck(str(b.get("mid", ""))))
             if path == "/api/mail/check":
                 return self.send(200, mail_check_now())
+            if path == "/api/review/weekly":
+                return self.send(200, act_weekly(b))
             if path.startswith("/api/proposals/"):
                 act_proposal(path.rsplit("/", 1)[1], b)
                 return self.send(200, {"ok": True})
