@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Read the food log note in the vault (written by Gemini) for the gym app and the weekly review. Read-only.
+"""Read the food log note in the vault (written by you or an assistant, e.g. Gemini, with access to it) for the gym app and the weekly review. Read-only.
 
     python3 scripts/food_log.py            # print the parsed days as JSON
 
 The note (pm_env PM_FOOD_NOTE) has a targets table (rows "Protein | 160 g", "Calories | 3100 kcal") and one
 "### YYYY-MM-DD" block per day with a table: Meal | Food | Amount | kcal | Protein g | Note. A "Total" row or line is
-ignored: totals are summed from the rows, so a stale Gemini total never shows.
-parse(text) -> {"targets": {"kcal", "p"}, "days": {date: {"rows": [...], "kcal", "p"}}}
+ignored: totals are summed from the rows, so a stale total written by an assistant never shows.
+parse(text) -> {"targets": {"kcal", "p"}, "days": {date: {"rows": [...], "kcal", "p"}}}; load() adds "assistant"
+(PM_ASSISTANT_NAME), the name the app shows for whoever keeps the log.
 """
 import json
 import re
@@ -61,9 +62,11 @@ def load():
     """The parsed note, or None when there is no vault note."""
     f = pm_env.VAULT / pm_env.setting("PM_FOOD_NOTE")
     try:
-        return parse(f.read_text())
+        out = parse(f.read_text())
     except OSError:
         return None
+    out["assistant"] = pm_env.setting("PM_ASSISTANT_NAME")
+    return out
 
 
 if __name__ == "__main__":

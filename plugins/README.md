@@ -2,8 +2,10 @@
 
 A plugin is one Python file in this folder. The dashboard chat and the phone endpoint load every
 `plugins/*.py` whose name does not start with `_`. A plugin can add **actions** that the chat proposes and
-you confirm, extra **chat rules**, and **phone routes**. `_example.py` is a working template: copy it to
-`my_tool.py` and edit it.
+you confirm, extra **chat rules**, **phone routes**, **health checks**, queued **inbox commands** and
+**calendar sources**. Two working templates: `_example.py` (a chat action and a phone route) and
+`_calendar_example.py` (a calendar source from a CSV file). Copy one to `my_tool.py` and edit it.
+A step-by-step guide with the data shapes: [`docs/connectors.md`](../docs/connectors.md).
 
 | name | type | what it does |
 |---|---|---|
@@ -14,6 +16,7 @@ you confirm, extra **chat rules**, and **phone routes**. `_example.py` is a work
 | `CHECKS` | `fn() -> [(level, name, detail)]` | Rows for `scripts/health.py` and the System page. `level` is `ok`, `warn` or `error` |
 | `HOURLY` | `fn()` | Called once an hour by `scripts/state_refresh.py`, with no arguments. For reminders: use `notify.send(text, phone=True, key=...)`, the key keeps it to one alert |
 | `INBOX_LINE`, `INBOX` | regex (compiled, or a string matched case-insensitively), `fn(text, created) -> str` | A Reminders inbox line that matches `INBOX_LINE` from its start is your command (e.g. filed by a phone shortcut while the Mac was unreachable). It is run in code, before any model, and its reminder is ticked first. `created` is a naive `datetime` or `None`. Return what happened; start with "Not ", "Could not" or "No " when it was refused, so it shows on the Inbox page as needing you |
+| `CALENDAR_SOURCES` | `dict` | `name -> fn(window_start, window_end) -> (events, calendars)`. Add `name` to `PM_CALENDAR_SOURCES` and `scripts/export_calendar.py` reads it every 15 minutes beside Apple Calendar and ICS. Record shape: `_calendar_example.py`. Read-only: events are only ever written to Apple Calendar |
 
 An action spec has these keys:
 

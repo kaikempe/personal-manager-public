@@ -14,8 +14,9 @@ python3 dashboard/server.py --demo         # look at your change with the sample
   Anything that differs per person is a setting in `scripts/pm_env.py` (with a default) and goes in `config.env`.
 - **The model proposes; code decides.** A new action must be re-validated in code and must wait for the user's
   click or a code-checked "yes". Anything that deletes, pays or sends is never a voice action.
-- New integrations should be a **plugin** (`plugins/README.md`) or a **calendar source** (`scripts/ics_source.py`
-  shows the record shape) rather than changes all over the code.
+- New integrations should be a **plugin** rather than changes all over the code: a chat action, a phone route or
+  a calendar source ([docs/connectors.md](docs/connectors.md)).
+- A change to a module's setup updates its guide in `docs/` in the same pull request.
 - Add a test for each rule that must not break.
 
 ## Good first contributions

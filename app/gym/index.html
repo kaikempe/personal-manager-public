@@ -324,7 +324,7 @@ async function importFiles(files) {
   }
   render();
 }
-function geminiText() {   // keep identical to scripts/gym_export.py
+function chatText() {   // keep identical to scripts/gym_export.py
   const lines = ["My gym log (weight kg × reps), newest first, last 8 sessions per exercise. Compare my progress per exercise and say where I should add weight or reps."];
   for (const n of allNames().sort()) {
     const rows = past(n).slice(0, 8);
@@ -338,9 +338,11 @@ function csv() {
   for (const n of allNames()) for (const r of past(n)) r.sets.forEach((s, i) => rows.push(`${r.date},"${n}",${i + 1},${s.w ?? ""},${s.reps}`));
   return out.concat(rows.sort()).join("\n");
 }
-async function copyGemini() {
-  const t = geminiText();
-  try { await navigator.clipboard.writeText(t); msg = "Copied. Paste it into Gemini."; } catch { msg = "Copy blocked: select the text below."; }
+// the assistant the user pastes into (PM_ASSISTANT_NAME, sent with the food log); "AI" when not named
+const aiName = () => { const a = ((S.notes || {}).food || {}).assistant; return a && a !== "your assistant" ? a : "AI"; };
+async function copyText() {
+  const t = chatText();
+  try { await navigator.clipboard.writeText(t); msg = `Copied. Paste it into ${aiName() === "AI" ? "your AI chat" : aiName()}.`; } catch { msg = "Copy blocked: select the text below."; }
   render();
 }
 
@@ -561,12 +563,12 @@ function vProgress() {
 }
 
 function vExport() {
-  const t = geminiText();
-  return `<h1>Export</h1><div class="row"><button class="pri grow" data-act="copy">Copy for Gemini</button><button class="grow" data-act="csv">CSV</button></div>
+  const t = chatText();
+  return `<h1>Export</h1><div class="row"><button class="pri grow" data-act="copy">Copy for ${esc(aiName())}</button><button class="grow" data-act="csv">CSV</button></div>
   <div class="small dim" style="margin:8px 0">${esc(msg)}</div><textarea readonly>${esc(t)}</textarea>`;
 }
 
-// ---------- food: read-only, from the food log Gemini keeps in the vault (the Mac sends it with the plan) ----------
+// ---------- food: read-only, from the food log note in the vault (kept by the user or an assistant) (the Mac sends it with the plan) ----------
 const vFood = () => `<h1>Food</h1><div class="card">${GymKit.food((S.notes || {}).food, (S.notes || {}).steps, (S.notes || {}).burn)}</div>`;
 
 // ---------- render + events ----------
@@ -655,7 +657,7 @@ document.addEventListener("click", ev => {
   else if (a === "pfold") { const d = t.dataset.d; progOpen.has(d) ? progOpen.delete(d) : progOpen.add(d); render(); }
   else if (a === "pback") { progEx = progWeek = progSel = null; render(); }
   else if (a === "ppt") { progSel = +t.dataset.i; render(); }
-  else if (a === "copy") copyGemini();
+  else if (a === "copy") copyText();
   else if (a === "csv") download("gym-log.csv", "text/csv", csv());
 });
 document.addEventListener("input", ev => {   // typed values count at once, even if "Log set" is tapped without leaving the field
@@ -707,7 +709,7 @@ async function syncData() {   // plan + history published by the Mac; never swap
 (ls.get("token", null) ? uploadPending() : Promise.resolve()).then(syncData);   // upload first so "last time" includes it
 addEventListener("online", () => (ls.get("token", null) ? uploadPending() : Promise.resolve()).then(syncData));
 document.addEventListener("visibilitychange", () => { if (!document.hidden) syncData(); });
-setInterval(() => { if (!document.hidden) syncData(); }, 60000);   // food from Gemini and new reviews show while the app is open
+setInterval(() => { if (!document.hidden) syncData(); }, 60000);   // new food entries and reviews show while the app is open
 if ("serviceWorker" in navigator) {   // a home-screen app stays in memory: look for a new version each time it comes to the front
   const had = !!navigator.serviceWorker.controller;
   let pending = false;

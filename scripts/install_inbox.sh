@@ -6,7 +6,8 @@
 #   ./scripts/install_inbox.sh --remove   stop and remove it
 #
 # Each run with something new starts a Claude Code session in this folder with a limited toolset
-# (read, edit files, web search, scripts/cal_add.py). Reminders are read through scripts/reminders_io.py (EventKit, BB Tracker venv python; no Reminders.app launch).
+# (read, edit files, web search, scripts/cal_add.py). Reminders are read through scripts/reminders_io.py (EventKit, with the python in REMINDERS_PY that setup.sh puts in
+# config.env; no Reminders.app launch). Create a Reminders list named "Manager Inbox" (iCloud) for phone notes.
 # Needs macOS to allow Reminders access for that python, and automation of Calendar
 # for the process that runs it: System Settings > Privacy & Security > Automation.
 set -euo pipefail
@@ -26,6 +27,17 @@ if [ "${1:-}" = "--remove" ]; then
 fi
 
 mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
+# inbox/ is where files from the phone land: a link to iCloud Drive "Manager Inbox" when iCloud Drive is on, so the
+# Files app can save into it; otherwise a plain folder.
+ICLOUD="$HOME/Library/Mobile Documents/com~apple~CloudDocs"
+if [ ! -e "$ROOT/inbox" ]; then
+  if [ -d "$ICLOUD" ]; then
+    mkdir -p "$ICLOUD/Manager Inbox/done" && ln -s "$ICLOUD/Manager Inbox" "$ROOT/inbox"
+    echo "inbox/ -> iCloud Drive/Manager Inbox (save files there from the phone's Files app)"
+  else
+    mkdir -p "$ROOT/inbox/done"
+  fi
+fi
 cat > "$PLIST" <<PLISTEOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

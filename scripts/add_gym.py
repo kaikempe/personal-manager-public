@@ -51,8 +51,12 @@ MARKER = "Created by personal-manager (scripts/add_gym.py)"
 
 
 def gym_item():
-    items = json.loads((ROOT / "items.json").read_text())["items"]
-    return next(i for i in items if i["id"] == "gym-weekly")
+    """The routine with id "gym-weekly" in items.json (shape: docs/gym.md), or None when there is none."""
+    try:
+        items = json.loads((ROOT / "items.json").read_text())["items"]
+    except (OSError, ValueError, KeyError):
+        return None
+    return next((i for i in items if i.get("id") == "gym-weekly"), None)
 
 
 FIRST_DAY = ""
@@ -118,6 +122,8 @@ def class_ends():
 
 def plan():
     g = gym_item()
+    if not g:
+        return [], ['no "gym-weekly" routine in items.json, so no gym days are planned (docs/gym.md)'], ""
     days, split = g["recurrence"]["days"], g["details"]["split"]
     ends, generated, last_day = class_ends()
     today = date.today()

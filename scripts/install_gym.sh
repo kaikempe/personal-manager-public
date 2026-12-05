@@ -1,14 +1,16 @@
 #!/bin/bash
 # Sets up the gym tracker on the Mac: the iCloud folder "Manager Gym", the gym/ symlink in this repo,
 # and a LaunchAgent that runs scripts/gym_ingest.py every 15 minutes and whenever a workout file
-# lands in gym/sessions/. The same run refreshes plan.json (from Notes) and history.json.
+# lands in gym/sessions/. The same run refreshes plan.json (from the vault note PM_GYM_NOTE) and history.json,
+# and keeps the "Gym · Day N" calendar events on the plan (PM_GYM_AUTOSYNC). Full setup: docs/gym.md.
 # A second LaunchAgent (<label>.food) watches the vault folder of the food log (PM_FOOD_NOTE) and re-publishes the
-# app's data the moment Gemini writes it, so the phone's Food tab is current within seconds.
+# app's data the moment the note changes (whoever writes it), so the phone's Food tab is current within seconds.
 #
 #   ./scripts/install_gym.sh            install or update
+#   ./scripts/install_gym.sh --token    print the sync token (for Netlify's GYM_TOKEN and the app's "Turn on upload")
 #   ./scripts/install_gym.sh --remove   stop and remove the LaunchAgent (folder and data stay)
 #
-# Needs macOS to allow automation of Notes and Calendar for the process that runs it:
+# Needs macOS to allow automation of Calendar for the process that runs it (gym events):
 # System Settings > Privacy & Security > Automation.
 set -euo pipefail
 
@@ -23,6 +25,9 @@ FOOD_LABEL="$LABEL.food"
 FOOD_PLIST="$HOME/Library/LaunchAgents/$FOOD_LABEL.plist"
 FOOD_DIR="$(cd "$ROOT/scripts" && python3 -c 'import pm_env; print((pm_env.VAULT / pm_env.setting("PM_FOOD_NOTE")).parent)')"
 
+TOKEN="$ROOT/data/gym_token"
+if [ "${1:-}" = "--token" ]; then cat "$TOKEN"; echo; exit 0; fi
+
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
 launchctl bootout "gui/$(id -u)/$FOOD_LABEL" 2>/dev/null || true
 if [ "${1:-}" = "--remove" ]; then
@@ -31,7 +36,11 @@ if [ "${1:-}" = "--remove" ]; then
   exit 0
 fi
 
-mkdir -p "$ICLOUD/sessions" "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
+mkdir -p "$ICLOUD/sessions" "$HOME/Library/LaunchAgents" "$HOME/Library/Logs" "$ROOT/data"
+if [ ! -s "$TOKEN" ]; then   # shared secret between the Mac, your Netlify site and the phone app (docs/gym.md)
+  ( umask 077; python3 -c 'import secrets; print(secrets.token_urlsafe(32))' > "$TOKEN" )
+  echo "created the sync token in data/gym_token: set it as GYM_TOKEN on your Netlify site (docs/gym.md)"
+fi
 [ -e "$ROOT/gym" ] || ln -s "$ICLOUD" "$ROOT/gym"
 grep -qx '/gym' "$ROOT/.gitignore" || echo '/gym' >> "$ROOT/.gitignore"   # root symlink only: a bare 'gym' also ignored app/gym/
 

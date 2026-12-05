@@ -1,6 +1,6 @@
 // Offline shell. The page itself is network-first (3 s, then the cached copy), so a deploy shows on the next open;
 // it was cache-first until 2026-12-01 and a new version only appeared on the second open. Other files: cache-first.
-const CACHE = "gym-v28";
+const CACHE = "gym-v29";
 const FILES = ["./", "index.html", "gymkit.js", "manifest.webmanifest", "icon.png"];
 
 self.addEventListener("install", e => {

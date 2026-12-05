@@ -4,6 +4,7 @@
 Sources (PM_CALENDAR_SOURCES in config.env, comma separated):
   eventkit  every calendar Calendar.app shows (iCloud, Exchange, Google, ...), through EventKit (needs pyobjc)
   ics       the feeds listed in ics_feeds.txt (Google, Outlook, school timetables), see scripts/ics_source.py
+  <name>    a source a plugin defines in CALENDAR_SOURCES (plugins/README.md)
 
 Writes three files into the output directory:
 
@@ -185,8 +186,20 @@ def read_sources(w_start, w_end):
             raise ExportError(f"PM_CALENDAR_SOURCES has ics, but {f} lists no feeds")
         e, c = ics_source.read_ics(feeds, w_start, w_end)
         events, calendars = events + e, calendars + c
-    if not {"eventkit", "ics"} & set(sources):
-        raise ExportError(f"PM_CALENDAR_SOURCES={','.join(sources)}: use eventkit, ics or both")
+    extra = [s for s in sources if s not in ("eventkit", "ics")]
+    if extra:  # your own sources: a plugin's CALENDAR_SOURCES (plugins/README.md, plugins/_calendar_example.py)
+        import plugins_load
+        provided = {}
+        for _mod, srcs in plugins_load.each("CALENDAR_SOURCES"):
+            provided.update(srcs)
+        for name in extra:
+            if name not in provided:
+                raise ExportError(f"PM_CALENDAR_SOURCES has {name!r}, but no plugin defines it in CALENDAR_SOURCES "
+                                  "(built in: eventkit, ics)")
+            e, c = provided[name](w_start, w_end)
+            events, calendars = events + list(e), calendars + list(c)
+    if not sources:
+        raise ExportError("PM_CALENDAR_SOURCES is empty: use eventkit, ics, both, or a plugin's source")
     return events, calendars
 
 

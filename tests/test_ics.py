@@ -97,3 +97,47 @@ class Ics(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PluginSource(unittest.TestCase):
+    """A plugin's CALENDAR_SOURCES entry is read like the built-in sources (plugins/_calendar_example.py)."""
+
+    def setUp(self):
+        import importlib.util
+        import os
+        import plugins_load
+        self.tmp = tempfile.TemporaryDirectory()
+        csv = Path(self.tmp.name) / "c.csv"
+        csv.write_text("title,start,end,location\nSync,2026-12-07 10:00,2026-12-07 10:30,Room 4\n"
+                       "Trip,2026-12-09,2026-12-10,Lisbon\nOld,2025-01-01 09:00,2025-01-01 10:00,\n")
+        self.env = {k: os.environ.get(k) for k in ("PM_CSV_CALENDAR", "PM_CALENDAR_SOURCES")}
+        os.environ.update(PM_CSV_CALENDAR=str(csv), PM_CALENDAR_SOURCES="csv")
+        spec = importlib.util.spec_from_file_location("pm_plugin_csv_test", ROOT / "plugins/_calendar_example.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        self.saved, plugins_load._cache = plugins_load._cache, [mod]
+
+    def tearDown(self):
+        import os
+        import plugins_load
+        plugins_load._cache = self.saved
+        for k, v in self.env.items():
+            os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+        self.tmp.cleanup()
+
+    def test_csv_plugin_events_shape_like_the_others(self):
+        now = datetime(2026, 12, 5, 12, tzinfo=TZ)
+        events, cals = export_calendar.read_sources(now - timedelta(days=1), now + timedelta(days=30))
+        out = export_calendar.build_payload(events, cals, now, now, now + timedelta(days=30))["events"]
+        self.assertEqual([e["title"] for e in out], ["Sync", "Trip"])           # "Old" is outside the window
+        self.assertEqual((out[0]["start"], out[0]["end"], out[0]["calendar"]), ("2026-12-07T10:00+01:00", "2026-12-07T10:30+01:00", "CSV"))
+        self.assertEqual((out[1]["start"], out[1]["end"], out[1]["all_day"]), ("2026-12-09", "2026-12-10", True))
+        self.assertEqual(cals[0]["writable"], False)
+
+    def test_unknown_source_names_the_fix(self):
+        import os
+        os.environ["PM_CALENDAR_SOURCES"] = "nosuch"
+        now = datetime(2026, 12, 5, 12, tzinfo=TZ)
+        with self.assertRaises(export_calendar.ExportError) as cm:
+            export_calendar.read_sources(now, now + timedelta(days=1))
+        self.assertIn("CALENDAR_SOURCES", str(cm.exception))

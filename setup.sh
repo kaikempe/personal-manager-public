@@ -1,8 +1,10 @@
 #!/bin/bash
 # One-time onboarding. Run: ./setup.sh   (safe to re-run; keeps what exists)
-# Creates your private files from the examples, writes config.env, and installs the calendar export.
+# Creates your private files from the examples, writes config.env, installs the calendar export, then lets you pick
+# the optional modules (mail, phone inbox, weekly review, vault, Siri, gym). Every module is explained in docs/modules.md.
 # Try it first without any setup:  python3 dashboard/server.py --demo
 # Non-interactive (all defaults, installs nothing):  PM_SETUP_DEFAULTS=1 ./setup.sh
+# Non-interactive with modules:  PM_SETUP_DEFAULTS=1 PM_SETUP_MODULES=dashboard,state ./setup.sh
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -17,7 +19,7 @@ ask() {
 [ "$(uname)" = "Darwin" ] || { echo "Setup needs macOS (background jobs use launchd; Calendar, Reminders and Mail use Apple APIs)."; echo "The demo runs anywhere: python3 dashboard/server.py --demo"; exit 1; }
 command -v python3 >/dev/null || { echo "python3 is required (install the Xcode command line tools: xcode-select --install)."; exit 1; }
 
-say "1/5  Your private files (gitignored: edit them freely)"
+say "1/6  Your private files (gitignored: edit them freely)"
 [ -f state.md ]    || sed "s/YYYY-MM-DD/$(date +%F)/" examples/state.md > state.md
 [ -f items.json ]  || cp examples/items.json items.json
 [ -d registry ]    || { mkdir registry; cp examples/registry/*.md registry/; }
@@ -25,7 +27,7 @@ say "1/5  Your private files (gitignored: edit them freely)"
 mkdir -p data config
 echo "state.md, items.json, registry/, CLAUDE.md are ready."
 
-say "2/5  Settings (config.env)"
+say "2/6  Settings (config.env)"
 SOURCES="eventkit"
 if [ -f config.env ]; then
   echo "config.env exists, keeping it. Edit it by hand; scripts/pm_env.py lists every setting."
@@ -67,13 +69,13 @@ if [[ "$SOURCES" == *ics* ]]; then
   fi
 fi
 
-say "3/5  Your own chat rules (optional)"
+say "3/6  Your own chat rules (optional)"
 [ -f config/chat_rules.md ] || cat > config/chat_rules.md <<'RULES'
 - Travel: public transport (change to how you travel; the chat uses it for travel times).
 RULES
 echo "config/chat_rules.md is added to the dashboard chat's instructions. Plugins: see plugins/README.md."
 
-say "4/5  Calendar export (every 15 minutes)"
+say "4/6  Calendar export (every 15 minutes)"
 if [ -n "${PM_SETUP_DEFAULTS:-}" ]; then
   echo "skipped (PM_SETUP_DEFAULTS)"
 elif [ ! -t 0 ]; then
@@ -94,7 +96,7 @@ elif [[ "$(ask 'Install it now? (y/n)' 'y')" =~ ^[Yy] ]]; then
   ./scripts/install_calendar_export.sh "$PWD/data" "$PY" || echo "Calendar export failed; re-run: ./scripts/install_calendar_export.sh \"\$PWD/data\" \"$PY\""
 fi
 
-say "5/5  Claude (optional)"
+say "5/6  Claude (optional)"
 if command -v claude >/dev/null; then
   echo "Claude Code found. The chat, mail suggestions and inbox use YOUR own Claude login."
 else
@@ -102,8 +104,92 @@ else
   echo "from https://claude.com/claude-code and run 'claude' once to log in."
 fi
 
+say "6/6  Optional modules (each one can be added or removed later)"
+# set_cfg KEY VALUE: replace or append one line in config.env
+set_cfg() {
+  python3 - "$1" "$2" <<'PY'
+import pathlib, re, sys
+k, v = sys.argv[1], sys.argv[2]
+p = pathlib.Path("config.env"); t = p.read_text() if p.exists() else ""
+if re.search(rf"^{re.escape(k)}=", t, re.M):
+    t = re.sub(rf"^{re.escape(k)}=.*$", lambda m: f"{k}={v}", t, flags=re.M)
+else:
+    t = t.rstrip("\n") + f"\n{k}={v}\n"
+p.write_text(t)
+PY
+}
+PREFIX="$(python3 scripts/pm_env.py PM_LABEL_PREFIX)"
+HAS_CLAUDE=""; command -v claude >/dev/null && HAS_CLAUDE=1
+# want NAME DEFAULT "what it does" "what it needs": 0 when the module should be installed now
+want() {
+  local name="$1" def="$2" state=""
+  [ -f "$HOME/Library/LaunchAgents/$PREFIX.$name.plist" ] && state=" (installed; y updates it)"
+  if [ -n "${PM_SETUP_MODULES+x}" ]; then [[ ",$PM_SETUP_MODULES," == *",$name,"* ]]; return; fi
+  printf '\n  \033[1m%s\033[0m%s\n  %s\n  Needs: %s\n' "$name" "$state" "$3" "$4"
+  [[ "$(ask "  Set up $name? (y/n)" "$def")" =~ ^[Yy] ]]
+}
+# Reminders (inbox, alerts) are read through EventKit: a venv with pyobjc, its python in REMINDERS_PY
+ensure_eventkit() {
+  grep -q '^REMINDERS_PY=' config.env && return 0
+  echo "  installing pyobjc-framework-EventKit into .venv (for Reminders); macOS will ask for Reminders access: Allow."
+  if { [ -x .venv/bin/python ] || python3 -m venv .venv; } && .venv/bin/python -m pip install -q pyobjc-framework-EventKit; then
+    set_cfg REMINDERS_PY "$PWD/.venv/bin/python"
+  else
+    echo "  could not install it (offline?); re-run ./setup.sh later."; return 1
+  fi
+}
+needs_claude() { [ -n "$HAS_CLAUDE" ] || { echo "  skipped: needs the Claude Code CLI (step 5)."; return 1; }; }
+if [ -n "${PM_SETUP_DEFAULTS:-}" ] && [ -z "${PM_SETUP_MODULES:-}" ]; then
+  echo "skipped (PM_SETUP_DEFAULTS). Re-run ./setup.sh in Terminal to pick modules, or see docs/modules.md."
+elif [ ! -t 0 ] && [ -z "${PM_SETUP_MODULES:-}" ]; then
+  echo "skipped: no terminal. Re-run ./setup.sh in Terminal, or see docs/modules.md."
+else
+  echo "Answer y to install. Nothing here is needed for the dashboard itself. Details: docs/modules.md"
+
+  if want dashboard y "Keep the dashboard running (starts at login) and add a 'Personal Manager' app to ~/Applications." "nothing"; then
+    ./scripts/install_dashboard.sh || echo "  failed; re-run ./scripts/install_dashboard.sh"
+  fi
+  if want state y "Refresh the computed part of state.md every hour (priorities, deadlines, open tasks)." "nothing"; then
+    ./scripts/install_state.sh || echo "  failed; re-run ./scripts/install_state.sh"
+  fi
+  if want review n "Draft your weekly review every $(python3 scripts/pm_env.py PM_WEEKLY_REVIEW) (PM_WEEKLY_REVIEW); you answer and apply it on the Review page." "Claude Code"; then
+    needs_claude && { ./scripts/install_review.sh || echo "  failed; re-run ./scripts/install_review.sh"; }
+  fi
+  if want mail-suggest n "Suggest events and tasks from new mail in Mail.app ($(python3 scripts/pm_env.py MAIL_ACCOUNTS)); you accept each one." "Claude Code; Mail.app with those accounts; macOS asks to allow automation of Mail"; then
+    needs_claude && { ./scripts/install_mail_suggest.sh || echo "  failed; re-run ./scripts/install_mail_suggest.sh"; }
+  fi
+  if want inbox n "File what you capture on the phone: the Reminders list 'Manager Inbox' and files saved to iCloud Drive/Manager Inbox." "Claude Code; a Reminders list named 'Manager Inbox'; Reminders access (docs/phone.md)"; then
+    needs_claude && ensure_eventkit && { ./scripts/install_inbox.sh || echo "  failed; re-run ./scripts/install_inbox.sh"; }
+  fi
+  if [ -z "$(python3 scripts/pm_env.py PM_PHONE_LIST)" ] && \
+     want alerts n "Important alerts on your phone, as reminders with an alarm in a Reminders list (otherwise Mac only)." "iCloud Reminders on the phone"; then
+    ensure_eventkit || true
+    set_cfg PM_PHONE_LIST "$(ask '  Reminders list for alerts (created on first alert)' 'Manager Alerts')"
+    echo "  set PM_PHONE_LIST in config.env."
+  fi
+  if want vault n "Use an Obsidian vault: chat memory, project notes kept in step with registry/, gym plan and food log." "an Obsidian vault (folder layout: docs/vault.md)"; then
+    V="$(ask '  Vault folder' "$(python3 scripts/pm_env.py VAULT_DIR)")"
+    V="${V/#\~/$HOME}"
+    if [ -d "$V" ]; then
+      set_cfg VAULT_DIR "$V"
+      ./scripts/install_vault.sh || echo "  failed; re-run ./scripts/install_vault.sh"
+    else
+      echo "  $V does not exist: create the vault first, then re-run ./setup.sh."
+    fi
+  fi
+  if want phone n "Ask the dashboard from your iPhone with Siri, through a private Tailscale link." "Claude Code; Tailscale on the Mac and the phone; a Shortcut (docs/phone.md)"; then
+    needs_claude && { ./scripts/install_phone.sh && echo "  Next: docs/phone.md (Tailscale and the 'Ask Planner' Shortcut)." || echo "  failed; re-run ./scripts/install_phone.sh"; }
+  fi
+  if want gym n "Gym tracker: a phone web app for workouts, a plan in your vault, sessions planned after your classes." "a vault note with the plan; your own free Netlify site (docs/gym.md)"; then
+    U="$(ask '  Your gym site URL (empty = set it later as GYM_SITE_URL)' "$(python3 scripts/pm_env.py GYM_SITE_URL)")"
+    [ -z "$U" ] || set_cfg GYM_SITE_URL "$U"
+    ./scripts/install_gym.sh && echo "  Next: docs/gym.md (deploy the app, the token, the plan note)." || echo "  failed; re-run ./scripts/install_gym.sh"
+  fi
+  echo
+  echo "Change this later: re-run ./setup.sh, or ./scripts/install_<module>.sh (add --remove to uninstall)."
+fi
+
 say "Done"
 echo "Start the dashboard:  python3 dashboard/server.py     then open http://127.0.0.1:8765"
-echo "Keep it running:      ./scripts/install_dashboard.sh"
 echo "Check everything:     python3 scripts/health.py"
-echo "Next: edit CLAUDE.md (your priorities) and registry/ (your projects). See README.md."
+echo "Next: edit CLAUDE.md (your priorities) and registry/ (your projects). Guide: docs/getting-started.md"
